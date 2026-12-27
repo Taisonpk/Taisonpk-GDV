@@ -20,13 +20,13 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
 
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="GDV" WindowStyle="None" WindowState="Maximized" Background="#0A1330" Foreground="White" FontFamily="Segoe UI">
+ Title="GDV" WindowStyle="None" WindowState="Maximized" Background="#07070D" Foreground="White" FontFamily="Bahnschrift, Segoe UI">
  <Window.Resources>
   <Style TargetType="Button">
-   <Setter Property="Focusable" Value="False"/><Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="#33FFFFFF"/>
+   <Setter Property="Focusable" Value="False"/><Setter Property="Foreground" Value="Black"/><Setter Property="Background" Value="#F2F2F2"/><Setter Property="FontWeight" Value="Bold"/>
    <Setter Property="Margin" Value="0,0,12,0"/><Setter Property="FontSize" Value="16"/><Setter Property="Cursor" Value="Hand"/><Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-     <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="22" Padding="24,10"><ContentPresenter HorizontalAlignment="Center"/></Border>
+     <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="0" BorderBrush="#00F0FF" BorderThickness="4,0,0,0" Padding="22,10"><ContentPresenter HorizontalAlignment="Center"/></Border>
      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.85"/><Setter Property="RenderTransform"><Setter.Value><ScaleTransform ScaleX="1.04" ScaleY="1.04"/></Setter.Value></Setter></Trigger></ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
@@ -41,26 +41,27 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
   <Rectangle x:Name="Side"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#E6050A1C" Offset="0"/><GradientStop Color="#00050A1C" Offset="0.75"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
   <Rectangle x:Name="Shade"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#B3050A1C" Offset="0"/><GradientStop Color="#00050A1C" Offset="0.4"/><GradientStop Color="#F2050A1C" Offset="1"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
   <Grid Margin="64,32">
-   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="230"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Left"><Image x:Name="Brand" Width="46" Height="46"/><TextBlock Text="GDV" FontSize="28" FontWeight="Bold" Margin="12,0,32,0" VerticalAlignment="Center"/><TextBlock x:Name="Count" FontSize="16" Opacity="0.6" VerticalAlignment="Center"/></StackPanel>
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="290"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Left"><Image x:Name="Brand" Width="46" Height="46"/><TextBlock Text="GDV//" Foreground="#FCEE0A" FontSize="30" FontWeight="Bold" Margin="12,0,32,0" VerticalAlignment="Center"/><TextBlock x:Name="Count" FontSize="16" Opacity="0.6" VerticalAlignment="Center"/></StackPanel>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="Buscar  " Opacity="0.7" VerticalAlignment="Center"/><TextBox x:Name="Search" Width="220" Padding="6,3"/><ComboBox x:Name="Filter" Width="150" Margin="10,0,0,0" Foreground="Black"/></StackPanel>
    <TextBlock x:Name="Sys" FontSize="13" Opacity="0.6" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,100,0"/>
    <TextBlock x:Name="Clock" FontSize="26" FontWeight="Light" HorizontalAlignment="Right"/>
-   <ScrollViewer x:Name="Scroll" Grid.Row="1" Margin="0,28,0,0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+   <StackPanel x:Name="Tabs" Orientation="Horizontal" Margin="0,62,0,0"/>
+   <ScrollViewer x:Name="Scroll" Grid.Row="1" Margin="0,16,0,0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
     <StackPanel x:Name="Row" Orientation="Horizontal" Margin="0,0,1800,0"/>
    </ScrollViewer>
    <Grid Grid.Row="2" Margin="0,0,0,36">
     <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <Image x:Name="Logo" Stretch="Uniform" MaxWidth="560" MaxHeight="240" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
-    <TextBlock x:Name="Name" FontSize="60" FontWeight="Light" TextWrapping="Wrap" VerticalAlignment="Bottom"/>
+    <StackPanel VerticalAlignment="Bottom"><Image x:Name="Logo" Stretch="Uniform" MaxWidth="460" MaxHeight="120" HorizontalAlignment="Left" Margin="0,0,0,12"/>
+    <Border x:Name="NameBar" Background="White" BorderBrush="#FF2A6D" BorderThickness="10,0,0,0" Padding="18,4,36,4" HorizontalAlignment="Left"><TextBlock x:Name="Name" Foreground="Black" FontSize="34" FontWeight="Bold" TextTrimming="CharacterEllipsis"/></Border></StackPanel>
     <StackPanel Grid.Row="1">
     <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
      <Image x:Name="Icon" Width="44" Height="44" Margin="0,0,14,0"/>
      <Border x:Name="Badge" CornerRadius="8" Padding="14,5" VerticalAlignment="Center"><TextBlock x:Name="Plat" FontSize="16" FontWeight="SemiBold"/></Border>
     </StackPanel>
     <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
-     <Button x:Name="Stop" Content="Fechar jogo" Background="#D13438" Visibility="Collapsed"/>
-     <Button x:Name="Play" Content="Jogar" Background="White" Foreground="#0A1330" FontWeight="SemiBold" FontSize="20" MinWidth="240"/>
+     <Button x:Name="Stop" Content="Fechar jogo" Background="#FF2A6D" Foreground="White" Visibility="Collapsed"/>
+     <Button x:Name="Play" Content="Jogar" Background="#FCEE0A" FontWeight="Bold" FontSize="20" MinWidth="240"/>
      <Button x:Name="Opts" Content="Opções do jogo"/><StackPanel Visibility="Collapsed"><Button x:Name="Cover" Content="Trocar capa"/><Button x:Name="LogoBtn" Content="Trocar logo"/><Button x:Name="HeroBtn" Content="Trocar fundo"/>
      <Button x:Name="Ren" Content="Renomear"/><Button x:Name="PlatBtn" Content="Mudar plataforma"/><Button x:Name="Del" Content="Remover"/></StackPanel>
     </StackPanel>
@@ -68,15 +69,16 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
    </Grid>
    <TextBlock x:Name="Hint" Grid.Row="3" HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="0.55" FontSize="14"/>
    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Left">
-    <Button x:Name="AddBtn" Content="Adicionar jogo"/><Button x:Name="Steam" Content="Importar jogos"/><Button x:Name="Config" Content="Configurações"/><Button x:Name="Binds" Content="Controles"/><Button x:Name="Update" Content="Atualizar GDV" Background="#2F6BFF" Visibility="Collapsed"/><Button x:Name="Quick" Content="Menu rápido"/><Button x:Name="Quit" Content="Sair"/>
+    <Button x:Name="AddBtn" Content="Adicionar jogo"/><Button x:Name="Steam" Content="Importar jogos"/><Button x:Name="Config" Content="Configurações"/><Button x:Name="Binds" Content="Controles"/><Button x:Name="Update" Content="Atualizar GDV" Background="#00F0FF" Visibility="Collapsed"/><Button x:Name="Quick" Content="Menu rápido"/><Button x:Name="Quit" Content="Sair"/>
    </StackPanel>
   </Grid>
+  <Rectangle x:Name="Scan" Height="2" Fill="#00F0FF" Opacity="0.3" VerticalAlignment="Top" IsHitTestVisible="False"/>
  </Grid>
 </Window>
 '@
 $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 $ui = @{}
-foreach ($n in 'Update','Quick','Search','Filter','Sys','Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
+foreach ($n in 'Update','Quick','NameBar','Tabs','Scan','Search','Filter','Sys','Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
 
 Add-Type -AssemblyName System.Drawing
 $steamRoot = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
@@ -108,9 +110,9 @@ function Find-Art($g, $kind) {
     }
     if (-not $f -or -not (Test-Path $f)) {
       $f = Join-Path $dir "${id}_$file"
-      if (-not (Test-Path $f) -and (Test-Online)) {
+      if (-not (Test-Path $f) -and -not (Test-Path "$f.none") -and (Test-Online)) {
         try { [Net.ServicePointManager]::SecurityProtocol = 'Tls12'; (New-Object Net.WebClient).DownloadFile("https://cdn.cloudflare.steamstatic.com/steam/apps/$id/$file", $f) }
-        catch { Remove-Item $f -ErrorAction SilentlyContinue }
+        catch { if (Test-Path $f) { Remove-Item $f }; if ("$_" -match '404') { New-Item "$f.none" -ItemType File -Force | Out-Null } }
       }
     }
     $script:art[$key] = $f
@@ -211,7 +213,6 @@ function Set-Theme($bmp) {
   $ui.Side.Fill.GradientStops[1].Color = [Windows.Media.ColorConverter]::ConvertFromString("#00$dark")
   $n = 0
   foreach ($a in 'B3', '00', 'F2') { $ui.Shade.Fill.GradientStops[$n].Color = [Windows.Media.ColorConverter]::ConvertFromString("#$a$dark"); $n++ }
-  $ui.Play.Background = '#{0:X2}{1:X2}{2:X2}' -f [int](255 - (255 - $r) * 0.3), [int](255 - (255 - $gr) * 0.3), [int](255 - (255 - $bl) * 0.3)
 }
 
 function Start-Anim($el, $prop, $from, $to, $ms) {
@@ -233,7 +234,7 @@ function Show-Games {
     $t = $script:tiles[$key]
     if (-not $t) {
       $t = New-Object Windows.Controls.Border
-      $t.Margin = '0,0,14,0'; $t.CornerRadius = 18; $t.VerticalAlignment = 'Top'; $t.Cursor = 'Hand'; $t.BorderThickness = 3; $t.ToolTip = $g.name
+      $t.Margin = '0,0,14,0'; $t.CornerRadius = 0; $t.VerticalAlignment = 'Top'; $t.Cursor = 'Hand'; $t.BorderThickness = 3; $t.ToolTip = $g.name
       $img = Get-Img (Find-Art $g 'cover') 360; $small = Get-Icon $g
       $c = $null
       if ($img) {
@@ -252,14 +253,14 @@ function Show-Games {
     $big = @{ 'Pequeno' = 144; 'Médio' = 180; 'Grande' = 200 }[$cfg.size]
     $t.Tag = $k
     $t.BeginAnimation([Windows.FrameworkElement]::WidthProperty, $null); $t.BeginAnimation([Windows.FrameworkElement]::HeightProperty, $null)
-    $t.Width = if ($sel) { $big } else { $base }; $t.Height = $t.Width
-    $t.BorderBrush = if ($sel) { 'White' } else { 'Transparent' }
+    $t.Width = if ($sel) { $big } else { $base }; $t.Height = $t.Width * 1.5
+    $t.BorderBrush = if ($sel) { '#00F0FF' } else { 'Transparent' }
     $t.Visibility = if (Test-Match $g) { 'Visible' } else { 'Collapsed' }
     if ((Test-Match $g) -and $k -lt $script:i) { $before++ }
     [void]$ui.Row.Children.Add($t)
     if ($sel -and $cfg.anim) {
       Start-Anim $t ([Windows.FrameworkElement]::WidthProperty) $base $big 120
-      Start-Anim $t ([Windows.FrameworkElement]::HeightProperty) $base $big 120
+      Start-Anim $t ([Windows.FrameworkElement]::HeightProperty) ($base * 1.5) ($big * 1.5) 120
     }
   }
   $logo = $null; $hero = $null
@@ -273,7 +274,10 @@ function Show-Games {
   $ui.Logo.Source = $logo
   $ui.Hint.Text = "$($cfg.kLeft) / $($cfg.kRight)  escolher     $($cfg.kPlay)  jogar     $($cfg.kMenu)  opções     Ctrl+Alt+$($cfg.kBack)  voltar"
   $ui.Count.Text = if ($games.Count -eq 1) { '1 jogo' } else { "$($games.Count) jogos" }
-  $ui.Name.Visibility = if ($logo) { 'Collapsed' } else { 'Visible' }
+  if ($cfg.anim) {
+    $slide = New-Object Windows.Media.TranslateTransform; $ui.NameBar.RenderTransform = $slide
+    Start-Anim $slide ([Windows.Media.TranslateTransform]::XProperty) -80 0 180
+  }
   $icon = $null; $plat = $null
   if ($games.Count) {
     $icon = Get-Icon $g; $plat = Get-Platform $g
@@ -290,6 +294,27 @@ function Show-Games {
   if ($cfg.anim) { Start-Anim $ui.Bg ([Windows.UIElement]::OpacityProperty) 0 1 250 }
 }
 
+function Show-Tabs {
+  $ui.Tabs.Children.Clear()
+  foreach ($name in $ui.Filter.Items) {
+    if ($name -ne 'Todos' -and $name -ne 'Favoritos' -and -not ($games | Where-Object { (Get-Platform $_) -eq $name })) { continue }
+    $x = New-Object Windows.Controls.Button; $x.Style = $win.FindResource([Windows.Controls.Button]); $x.Content = $name.ToUpper(); $x.Tag = $name; $x.Margin = '0,0,4,0'; $x.FontSize = 14
+    if ($name -ne $ui.Filter.SelectedItem) { $x.Background = '#22FFFFFF'; $x.Foreground = 'White' }
+    $x.Add_Click({ param($s, $e) $ui.Filter.SelectedItem = $s.Tag })
+    [void]$ui.Tabs.Children.Add($x)
+  }
+}
+function Switch-Tab($step) {
+  $names = @($ui.Tabs.Children | ForEach-Object { $_.Tag })
+  if ($names.Count) { $ui.Filter.SelectedItem = $names[([array]::IndexOf($names, $ui.Filter.SelectedItem) + $step + $names.Count) % $names.Count] }
+}
+function Start-Scan {
+  $ui.Scan.Visibility = if ($cfg.anim -and -not $cfg.performance) { 'Visible' } else { 'Collapsed' }
+  $move = New-Object Windows.Media.TranslateTransform; $ui.Scan.RenderTransform = $move
+  $a = New-Object Windows.Media.Animation.DoubleAnimation(0, [Windows.SystemParameters]::PrimaryScreenHeight, [Windows.Duration][TimeSpan]::FromSeconds(6))
+  $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
+  $move.BeginAnimation([Windows.Media.TranslateTransform]::YProperty, $a)
+}
 function Test-Match($g) {
   $f = "$($ui.Filter.SelectedItem)"
   ($g.name.IndexOf($ui.Search.Text, [StringComparison]::CurrentCultureIgnoreCase) -ge 0) -and
@@ -346,6 +371,7 @@ function Show-Window { $win.Show(); Set-WindowMode; $win.Topmost = $true; [void]
 $cfgFile = Join-Path $dir 'config.json'
 $cfg = @{ layout = 'Tela cheia'; scale = 100; details = $true; intro = $true; pinHash = ''; pinStart = $false; kQuick = 'F1'; pQuick = 16384; size = 'Médio'; anim = $true; performance = $false; notify = $true; sgdbKey = ''; sounds = $true; pMenu = 32768; repo = ''; kLeft = 'Left'; kRight = 'Right'; kPlay = 'Return'; kHide = 'Escape'; kMenu = 'O'; kBack = 'B'; pLeft = 4; pRight = 8; pPlay = 4096; pHide = 8192; pBack = 48; fullscreen = $true; onLaunch = 'Esconder'; escHides = $true; confirmClose = $true; controller = $true; autoImport = $false; sort = 'Nome' }
 if (Test-Path $cfgFile) { (Get-Content $cfgFile -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $cfg[$_.Name] = $_.Value } }
+if (-not $cfg.v17) { $cfg.onLaunch = 'Minimizar'; $cfg.v17 = $true }
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
 function Set-Field($g, $name, $value) { $g | Add-Member -NotePropertyName $name -NotePropertyValue $value -Force; Save-Games }
@@ -367,11 +393,11 @@ function Set-WindowMode {
   $win.WindowState = 'Normal'
   $win.WindowStyle = if ($cfg.layout -eq 'Janela') { 'SingleBorderWindow' } else { 'None' }
   $win.Content.Children[3].LayoutTransform = New-Object Windows.Media.ScaleTransform($f, $f)
-  $ui.Logo.MaxHeight = if ($compact) { 70 } else { 240 }
-  $ui.Name.FontSize = if ($compact) { 30 } else { 60 }
+  $ui.Logo.MaxHeight = if ($compact) { 60 } else { 120 }
+  $ui.Name.FontSize = if ($compact) { 24 } else { 34 }
   $ui.Hint.Visibility = if ($compact) { 'Collapsed' } else { 'Visible' }
   if ($compact) {
-    $win.Height = [Math]::Min($area.Height, 640 * $f)
+    $win.Height = [Math]::Min($area.Height, 780 * $f)
     $win.Width = if ($cfg.layout -eq 'Canto') { [Math]::Min($area.Width, 1400 * $f) } else { $area.Width }
     $win.Left = $area.Right - $win.Width; $win.Top = $area.Bottom - $win.Height
   } else { $win.WindowState = 'Maximized' }
@@ -404,7 +430,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $ui.Opts; $menu.IsOpen = $true
 }
 
-$version = '1.6'
+$version = '1.7'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -488,7 +514,7 @@ function Get-Art {
 function Show-Settings {
   if (-not (Test-Pin)) { return }
   $w = New-Object Windows.Window
-  $w.Title = 'Configurações'; $w.Width = 460; $w.SizeToContent = 'Height'; $w.MaxHeight = [Windows.SystemParameters]::WorkArea.Height; $w.Owner = $win; $w.WindowStartupLocation = 'CenterOwner'; $w.Add_PreviewKeyDown({ param($s, $e) if ("$($e.Key)" -eq 'Escape') { $s.Close() } }); $w.Background = '#141B33'; $w.Foreground = 'White'; $w.FontSize = 14; $w.ResizeMode = 'NoResize'
+  $w.Title = 'Configurações'; $w.Width = 460; $w.SizeToContent = 'Height'; $w.MaxHeight = [Windows.SystemParameters]::WorkArea.Height; $w.Owner = $win; $w.WindowStartupLocation = 'CenterOwner'; $w.Add_PreviewKeyDown({ param($s, $e) if ("$($e.Key)" -eq 'Escape') { $s.Close() } }); $w.Background = '#0B0B12'; $w.Foreground = 'White'; $w.FontSize = 14; $w.ResizeMode = 'NoResize'
   $p = New-Object Windows.Controls.StackPanel; $p.Margin = 20; $sv = New-Object Windows.Controls.ScrollViewer; $sv.VerticalScrollBarVisibility = 'Auto'; $sv.Content = $p; $w.Content = $sv
   function New-Title($t) { $l = New-Object Windows.Controls.TextBlock; $l.Text = $t; $l.FontSize = 16; $l.FontWeight = 'SemiBold'; $l.Margin = '0,14,0,6'; [void]$p.Children.Add($l) }
   function New-Check($t, $on) { $c = New-Object Windows.Controls.CheckBox; $c.Content = $t; $c.IsChecked = [bool]$on; $c.Margin = '0,4'; $c.Foreground = 'White'; [void]$p.Children.Add($c); $c }
@@ -545,7 +571,7 @@ function Show-Settings {
   $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8
   if ($boot.IsChecked) { Set-ItemProperty $runKey GDV ('"' + [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName + '"') }
   else { Remove-ItemProperty $runKey GDV -ErrorAction SilentlyContinue }
-  Set-WindowMode; Sort-Games; Show-Games
+  Set-WindowMode; Sort-Games; Show-Games; Show-Tabs; Start-Scan
 }
 
 function Invoke-Launch {
@@ -804,6 +830,8 @@ $timer.Add_Tick({
     return
   }
   if (-not $win.IsActive) { return }
+  if ($new -band 256) { Switch-Tab -1; return }
+  if ($new -band 512) { Switch-Tab 1; return }
   if ($new -band $cfg.pMenu) { Show-GameMenu; return }
   if ($new -band $cfg.pQuick) { [void]$win.Dispatcher.BeginInvoke([Action]{ Show-Quick }); return }
   if (($new -band $cfg.pLeft) -and ($b -band $cfg.pLeft) -eq $cfg.pLeft) { Move-Sel -1 }
@@ -835,7 +863,7 @@ function Set-Bind($value) {
 
 function Show-Binds {
   $w = New-Object Windows.Window
-  $w.Title = 'Controles'; $w.Width = 440; $w.SizeToContent = 'Height'; $w.Owner = $win; $w.WindowStartupLocation = 'CenterOwner'; $w.Background = '#141B33'; $w.ResizeMode = 'NoResize'
+  $w.Title = 'Controles'; $w.Width = 440; $w.SizeToContent = 'Height'; $w.Owner = $win; $w.WindowStartupLocation = 'CenterOwner'; $w.Background = '#0B0B12'; $w.ResizeMode = 'NoResize'
   $p = New-Object Windows.Controls.StackPanel; $p.Margin = 20; $w.Content = $p
   $script:bindButtons = @()
   foreach ($key in $actions.Keys) {
@@ -869,6 +897,7 @@ function Watch-Game {
   if (@(Get-GameProcs).Count) { $script:seen = $true; $script:gone = 0; return }
   if (-not $script:seen -or ++$script:gone -lt 2) { return }
   $g = $script:runningGame; $script:runningGame = $null
+  $ui.Stop.Visibility = 'Collapsed'; Show-Window
   if ($script:byUser) { return }
   $crash = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000, 1002; StartTime = $script:started } -ErrorAction SilentlyContinue |
     Where-Object { $_.Message -and $_.Message.IndexOf($script:folder, [StringComparison]::OrdinalIgnoreCase) -ge 0 } | Select-Object -First 1
@@ -878,13 +907,13 @@ function Watch-Game {
   if ([System.Windows.MessageBox]::Show("$($g.name) fechou sozinho ($($crash.TimeCreated.ToString('HH:mm'))).`n`n$($crash.Message)`n`nCopiar o relatório?", 'Relatório de erro', 'YesNo') -eq 'Yes') { Copy-Report }
 }
 $watch = New-Object Windows.Threading.DispatcherTimer
-$watch.Interval = [TimeSpan]::FromSeconds(5)
+$watch.Interval = [TimeSpan]::FromSeconds(3)
 $watch.Add_Tick({ Watch-Game })
 $watch.Start()
 
 function Show-Quick {
   $w = New-Object Windows.Window
-  $w.WindowStyle = 'None'; $w.ResizeMode = 'NoResize'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.Background = '#141B33'
+  $w.WindowStyle = 'None'; $w.ResizeMode = 'NoResize'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.Background = '#0B0B12'
   $area = [Windows.SystemParameters]::WorkArea; $w.Width = 320; $w.Height = $area.Height; $w.Left = $area.Right - 320; $w.Top = $area.Top
   $p = New-Object Windows.Controls.StackPanel; $p.Margin = 20; $w.Content = $p
   $title = New-Object Windows.Controls.TextBlock; $title.Text = 'Menu rápido'; $title.FontSize = 24; $title.Foreground = 'White'; $title.Margin = '0,0,0,16'; [void]$p.Children.Add($title)
@@ -918,7 +947,8 @@ $ui.Quick.Add_Click({ Show-Quick })
 $ui.Update.Add_Click({ Test-Update -Manual })
 foreach ($x in @('Todos','Favoritos') + @($platforms.Keys)) { [void]$ui.Filter.Items.Add($x) }
 $ui.Filter.SelectedIndex = 0
-$ui.Filter.Add_SelectionChanged({ Show-Games })
+$ui.Filter.Add_SelectionChanged({ Show-Games; Show-Tabs })
+Show-Tabs; Start-Scan
 $ui.Search.Add_TextChanged({ Show-Games })
 
 $tray = New-Object System.Windows.Forms.NotifyIcon
