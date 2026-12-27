@@ -56,7 +56,7 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
         <EventTrigger RoutedEvent="LostKeyboardFocus"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="Width" To="220" Duration="0:0:0.25"/></Storyboard></BeginStoryboard></EventTrigger>
        </TextBox.Triggers></TextBox></Grid></StackPanel></Border><ComboBox x:Name="Filter" Visibility="Collapsed" Width="150" Margin="10,0,0,0" Foreground="Black"/></StackPanel>
    <TextBlock x:Name="Sys" Visibility="Collapsed" FontSize="13" Opacity="0.6" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,100,0"/>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,56,0,0"><Button x:Name="MenuBtn" Content="☰ Menu" Margin="0,0,12,0" FontSize="14"/>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,56,0,0"><Button x:Name="UpdBtn" Content="⟳ Atualizar" Margin="0,0,12,0" FontSize="14"/><Button x:Name="MenuBtn" Content="☰ Menu" Margin="0,0,12,0" FontSize="14"/>
     <Button x:Name="Min" Content="—" Margin="0,0,4,0" FontSize="14"/><Button x:Name="CloseBtn" Content="✕" Background="#FF2A6D" Foreground="White" Margin="0" FontSize="14"/>
    </StackPanel>
    <TextBlock x:Name="Clock" FontSize="26" FontWeight="Light" HorizontalAlignment="Right"/>
@@ -722,7 +722,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $win.FindName('MenuBtn'); $menu.IsOpen = $true
 }
 
-$version = '3.6'
+$version = '3.7'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -1202,6 +1202,7 @@ $ui.Play.Add_Click({ Start-Game })
 $ui.AddBtn.Add_Click({ Add-Game })
 $ui.Steam.Add_Click({ Import-Stores })
 $ui.Stop.Add_Click({ Stop-Game })
+$win.FindName('UpdBtn').Add_Click({ try { Close-Preview; Test-Update -Manual } catch { [System.Windows.MessageBox]::Show("Atualização: $_") | Out-Null } })
 $win.Add_StateChanged({ Close-Preview })
 $win.Add_IsVisibleChanged({ Close-Preview })
 $win.Add_Activated({ Select-Preview })
