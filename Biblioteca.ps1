@@ -61,7 +61,11 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
     <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <StackPanel VerticalAlignment="Bottom"><Image x:Name="Logo" Stretch="Uniform" MaxWidth="460" MaxHeight="120" HorizontalAlignment="Left" Margin="0,0,0,12"/>
     <Border x:Name="NameBar" Background="White" BorderBrush="#FF2A6D" BorderThickness="10,0,0,0" Padding="18,4,36,4" HorizontalAlignment="Left"><TextBlock x:Name="Name" Foreground="Black" FontSize="34" FontWeight="Bold" TextTrimming="CharacterEllipsis"/></Border></StackPanel>
-    <Border x:Name="VideoBox" Grid.RowSpan="2" Width="560" Height="315" HorizontalAlignment="Right" VerticalAlignment="Center" BorderBrush="#00F0FF" BorderThickness="2" Background="Black" Visibility="Collapsed"><MediaElement x:Name="Video" LoadedBehavior="Manual" UnloadedBehavior="Stop" IsMuted="True" Stretch="UniformToFill"/></Border>
+    <Border x:Name="VideoBox" Grid.RowSpan="2" Width="560" Height="315" HorizontalAlignment="Right" VerticalAlignment="Center" BorderBrush="#00F0FF" BorderThickness="2" Background="Black" Visibility="Collapsed"><Grid>
+     <MediaElement x:Name="Video" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="UniformToFill"/>
+     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8" Opacity="0.9">
+      <Button x:Name="VPause" Content="PAUSAR" FontSize="13" Margin="0,0,4,0"/><Button x:Name="VMute" FontSize="13" Margin="0,0,4,0"/><Button x:Name="VDown" Content="VOL −" FontSize="13" Margin="0,0,4,0"/><Button x:Name="VUp" Content="VOL +" FontSize="13" Margin="0"/>
+     </StackPanel></Grid></Border>
     <StackPanel Grid.Row="1">
     <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
      <Image x:Name="Icon" Width="44" Height="44" Margin="0,0,14,0"/>
@@ -87,7 +91,7 @@ $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x
 $appDir = Split-Path ([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName)
 if (Test-Path "$appDir\Rajdhani-Bold.ttf") { $win.FontFamily = New-Object Windows.Media.FontFamily((New-Object Uri("$appDir\")), './#Rajdhani') }
 $ui = @{}
-foreach ($n in 'Update','Quick','NameBar','Tabs','Min','CloseBtn','VideoBox','Video','Search','Filter','Sys','Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
+foreach ($n in 'Update','Quick','NameBar','Tabs','Min','CloseBtn','VideoBox','Video','VPause','VMute','VDown','VUp','Search','Filter','Sys','Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
 
 Add-Type -AssemblyName System.Drawing
 $steamRoot = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
@@ -106,13 +110,33 @@ function Get-Img($path, $width) {
   } catch { return $null }
 }
 
+$script:ids = @{}
+function Find-AppId($g) {
+  if ($g.path -match '^steam://rungameid/(\d+)') { return $Matches[1] }
+  if ($script:ids.ContainsKey($g.name)) { return $script:ids[$g.name] }
+  $memo = Join-Path $dir ('appid_' + ($g.name -replace '[^\w]', '_') + '.txt')
+  if (Test-Path $memo) { $found = Get-Content $memo -TotalCount 1; $script:ids[$g.name] = $found; return $found }
+  if (-not (Test-Online)) { return $null }
+  $found = $null
+  try {
+    [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+    $name = $g.name -replace '(?i)\s*[-:]?\s*\S+ edition$', ''
+    $plain = ($name -replace '[^\p{L}\p{Nd}]', '').ToLower()
+    $items = (Invoke-RestMethod "https://store.steampowered.com/api/storesearch/?term=$([Uri]::EscapeDataString($name))&l=english&cc=us" -TimeoutSec 4).items
+    $found = ($items | Where-Object { $other = ($_.name -replace '[^\p{L}\p{Nd}]', '').ToLower(); $other -eq $plain -or $other.StartsWith($plain) } | Select-Object -First 1).id
+    Set-Content $memo "$found"
+  } catch { Write-Log "Busca de $($g.name): $_" }
+  $script:ids[$g.name] = $found
+  $found
+}
 function Find-Art($g, $kind) {
   if ($g.$kind -and (Test-Path -LiteralPath $g.$kind)) { return $g.$kind }
-  if (-not $steamRoot -or $g.path -notmatch '^steam://rungameid/(\d+)') { return $null }
-  $id = $Matches[1]; $key = "$id $kind"
+  $id = Find-AppId $g
+  if (-not $id) { return $null }
+  $key = "$id $kind"
   if (-not $script:art.ContainsKey($key)) {
     $file = @{ cover = 'library_600x900.jpg'; logo = 'logo.png'; capsule = 'library_capsule.jpg'; hero = 'library_hero.jpg' }[$kind]
-    $cache = Join-Path $steamRoot 'appcache\librarycache'
+    $cache = if ($steamRoot) { Join-Path $steamRoot 'appcache\librarycache' } else { $dir }
     $f = Join-Path $cache "${id}_$file"
     if (-not (Test-Path $f)) {
       $f = (Get-ChildItem (Join-Path $cache $id) -Recurse -Filter $file -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
@@ -182,6 +206,9 @@ function Get-Icon($g) {
   } elseif ($g.path -like '*.url') {
     $m = Select-String -LiteralPath $g.path -Pattern '^IconFile=(.+)' -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($m) { $file = $m.Matches[0].Groups[1].Value }
+  } elseif ($g.path -like 'com.epicgames*') {
+    $folder = Get-GameFolder $g
+    if ($folder) { $file = (Get-ChildItem -LiteralPath $folder -Filter *.exe -Recurse -Depth 2 -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'unins|setup|redist|crash|helper|easyanticheat' } | Sort-Object Length -Descending | Select-Object -First 1).FullName }
   } else { $file = (Get-Target $g.path)[0] }
   $img = $null
   if ($file -and (Test-Path -LiteralPath $file)) {
@@ -232,7 +259,7 @@ function Start-Anim($el, $prop, $from, $to, $ms) {
 $script:tiles = @{}
 function Get-VideoFile($g) {
   if ($g.video -and (Test-Path -LiteralPath $g.video)) { return $g.video }
-  $file = Join-Path $dir ("video_" + ($g.name -replace '[^\w]', '_') + '.mp4')
+  $file = Join-Path $dir ("video2_" + ($g.name -replace '[^\w]', '_') + '.mp4')
   if ((Test-Path $file) -and (Get-Item $file).Length -gt 10000) { return $file }
   if ($script:tried[$g.name] -or -not (Test-Online)) { return $null }
   $ffmpeg = (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue).Source
@@ -244,15 +271,12 @@ function Get-VideoFile($g) {
   $script:tried[$g.name] = $true
   try {
     [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
-    if ($g.path -match '^steam://rungameid/(\d+)') { $id = $Matches[1] }
-    else {
-      $name = $g.name -replace '(?i)\s*[-:]?\s*\S+ edition$', ''
-      $id = ((Invoke-RestMethod "https://store.steampowered.com/api/storesearch/?term=$([Uri]::EscapeDataString($name))&l=english&cc=us" -TimeoutSec 4).items | Select-Object -First 1).id
-    }
+    $id = Find-AppId $g
+    if (-not $id) { return $null }
     $movie = (Invoke-RestMethod "https://store.steampowered.com/api/appdetails?appids=$id" -TimeoutSec 4)."$id".data.movies | Select-Object -First 1
     if (-not $movie.hls_h264) { Write-Log "Sem vídeo na Steam: $($g.name)"; return $null }
     $part = "$file.part.mp4"
-    $arguments = "-y -loglevel error -i `"$($movie.hls_h264)`" -map 0:v:0 -t 30 -an -vf scale=640:-2 -c:v libx264 -preset veryfast -pix_fmt yuv420p `"$part`""
+    $arguments = "-y -loglevel error -i `"$($movie.hls_h264)`" -map 0:v:0 -map 0:a:0? -t 20 -c:v copy -c:a aac -b:a 128k `"$part`""
     $proc = Start-Process $ffmpeg -ArgumentList $arguments -WindowStyle Hidden -PassThru
     $null = $proc.Handle
     $script:download = @{ proc = $proc; part = $part; file = $file; name = $g.name }
@@ -268,18 +292,33 @@ function Test-Converting {
   $false
 }
 function Stop-Video { $ui.Video.Stop(); $ui.Video.Source = $null; $ui.VideoBox.Visibility = 'Collapsed' }
+function Set-VideoSound {
+  $ui.Video.Volume = $cfg.videoVol / 100
+  $ui.Video.IsMuted = $cfg.videoMuted -or -not $cfg.sounds
+  $ui.VMute.Content = if ($cfg.videoMuted) { 'ATIVAR SOM' } else { "MUDO ($($cfg.videoVol)%)" }
+  $ui.VPause.Content = if ($script:paused) { 'CONTINUAR' } else { 'PAUSAR' }
+}
+function Change-VideoSound($step) {
+  if ($step) { $cfg.videoVol = [Math]::Max(0, [Math]::Min(100, $cfg.videoVol + $step)); $cfg.videoMuted = $false } else { $cfg.videoMuted = -not $cfg.videoMuted }
+  $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8
+  Set-VideoSound
+}
+$ui.VPause.Add_Click({ $script:paused = -not $script:paused; if ($script:paused) { $ui.Video.Pause() } else { $ui.Video.Play() }; Set-VideoSound })
+$ui.VMute.Add_Click({ Change-VideoSound 0 })
+$ui.VDown.Add_Click({ Change-VideoSound -10 })
+$ui.VUp.Add_Click({ Change-VideoSound 10 })
 function Play-Video {
   if (-not $cfg.video -or $cfg.performance -or -not $games.Count -or -not $win.IsVisible -or $win.WindowState -eq 'Minimized' -or $cfg.layout -in 'Barra inferior', 'Canto') { return }
   if (Test-Converting) { $videoTimer.Start(); return }
   $file = Get-VideoFile $games[$script:i]
   if (Test-Converting) { $videoTimer.Start(); return }
   if (-not $file) { return }
-  $ui.VideoBox.Visibility = 'Visible'; $ui.Video.Source = [Uri]$file; $ui.Video.Play()
+  $ui.VideoBox.Visibility = 'Visible'; $ui.Video.Source = [Uri]$file; $script:paused = $false; Set-VideoSound; $ui.Video.Play()
   if ($cfg.anim) { Start-Anim $ui.VideoBox ([Windows.UIElement]::OpacityProperty) 0 1 500 }
 }
 $script:tried = @{}
 $videoTimer = New-Object Windows.Threading.DispatcherTimer
-$videoTimer.Interval = [TimeSpan]::FromMilliseconds(1200)
+$videoTimer.Interval = [TimeSpan]::FromMilliseconds(350)
 $videoTimer.Add_Tick({ $videoTimer.Stop(); Play-Video })
 $ui.Video.Add_MediaEnded({ $ui.Video.Position = [TimeSpan]::Zero; $ui.Video.Play() })
 $ui.Video.Add_MediaFailed({ param($s, $e) Write-Log "Vídeo: $($e.ErrorException.Message)"; Stop-Video })
@@ -287,7 +326,7 @@ $win.Add_StateChanged({ if ($win.WindowState -eq 'Minimized') { Stop-Video } els
 $win.Add_IsVisibleChanged({ if ($win.IsVisible) { $videoTimer.Start() } else { Stop-Video } })
 
 function Show-Games {
-  Stop-Video; $videoTimer.Stop(); $videoTimer.Start()
+  $script:lastMove = Get-Date; Stop-Video; $videoTimer.Stop(); $videoTimer.Start()
   $ui.Row.Children.Clear()
   if ($script:i -ge $games.Count) { $script:i = [Math]::Max(0, $games.Count - 1) }
   if ($games.Count -and -not (Test-Match $games[$script:i])) {
@@ -304,7 +343,7 @@ function Show-Games {
       $img = Get-Img (Find-Art $g 'cover') 360; if (-not $img) { $img = Get-Img (Find-Art $g 'capsule') 360 }; if (-not $img) { $img = Get-Img (Find-Art $g 'hero') 600 }; $small = Get-Icon $g
       $c = $null
       if ($img) {
-        $brush = New-Object Windows.Media.ImageBrush $img; $brush.Stretch = 'UniformToFill'; $t.Background = $brush
+        $brush = New-Object Windows.Media.ImageBrush $img; $brush.Stretch = if ($img.PixelHeight -ge $img.PixelWidth * 1.2) { 'UniformToFill' } else { 'Uniform' }; $t.Background = $brush
         if ($small) { $c = New-Object Windows.Controls.Image; $c.Source = $small; $c.Width = 36; $c.Height = 36; $c.HorizontalAlignment = 'Left'; $c.VerticalAlignment = 'Bottom'; $c.Margin = 8 }
       } else {
         $t.Background = '#22386E'
@@ -489,7 +528,7 @@ function Get-GameProcs {
 function Show-Window { $win.Show(); Set-WindowMode; $win.Topmost = $true; [void]$win.Activate(); $win.Topmost = $false }
 
 $cfgFile = Join-Path $dir 'config.json'
-$cfg = @{ folders = @(); video = $true; ignored = @(); volStart = 70; volNav = 60; res = 'Automática'; splash = $true; layout = 'Tela cheia'; scale = 100; details = $true; intro = $true; pinHash = ''; pinStart = $false; kQuick = 'F1'; pQuick = 16384; size = 'Médio'; anim = $true; performance = $false; notify = $true; sgdbKey = ''; sounds = $true; pMenu = 32768; repo = ''; kLeft = 'Left'; kRight = 'Right'; kPlay = 'Return'; kHide = 'Escape'; kMenu = 'O'; kBack = 'B'; pLeft = 4; pRight = 8; pPlay = 4096; pHide = 8192; pBack = 48; fullscreen = $true; onLaunch = 'Esconder'; escHides = $true; confirmClose = $true; controller = $true; autoImport = $true; sort = 'Nome' }
+$cfg = @{ videoVol = 40; videoMuted = $false; folders = @(); video = $true; ignored = @(); volStart = 70; volNav = 60; res = 'Automática'; splash = $true; layout = 'Tela cheia'; scale = 100; details = $true; intro = $true; pinHash = ''; pinStart = $false; kQuick = 'F1'; pQuick = 16384; size = 'Médio'; anim = $true; performance = $false; notify = $true; sgdbKey = ''; sounds = $true; pMenu = 32768; repo = ''; kLeft = 'Left'; kRight = 'Right'; kPlay = 'Return'; kHide = 'Escape'; kMenu = 'O'; kBack = 'B'; pLeft = 4; pRight = 8; pPlay = 4096; pHide = 8192; pBack = 48; fullscreen = $true; onLaunch = 'Esconder'; escHides = $true; confirmClose = $true; controller = $true; autoImport = $true; sort = 'Nome' }
 if (Test-Path $cfgFile) { (Get-Content $cfgFile -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $cfg[$_.Name] = $_.Value } }
 if (-not $cfg.v17) { $cfg.onLaunch = 'Minimizar'; $cfg.v17 = $true }
 if (-not $cfg.v21) { $cfg.autoImport = $true; $cfg.v21 = $true }
@@ -572,7 +611,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $ui.Opts; $menu.IsOpen = $true
 }
 
-$version = '2.5'
+$version = '2.6'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -1160,6 +1199,16 @@ $scan.Add_Tick({
   if ($cfg.autoImport) { try { Import-Stores -Silent } catch { Write-Log "Busca de jogos: $_" } }
 })
 $scan.Start()
+$prefetch = New-Object Windows.Threading.DispatcherTimer
+$prefetch.Interval = [TimeSpan]::FromSeconds(5)
+$prefetch.Add_Tick({
+  if (-not $cfg.video -or -not $win.IsVisible -or $win.WindowState -eq 'Minimized' -or ((Get-Date) - $script:lastMove).TotalSeconds -lt 15 -or (Test-Converting)) { return }
+  foreach ($g in @($games.ToArray())) {
+    if ($script:tried[$g.name] -or (Test-Path (Join-Path $dir ("video2_" + ($g.name -replace '[^\w]', '_') + '.mp4')))) { continue }
+    [void](Get-VideoFile $g); return
+  }
+})
+$prefetch.Start()
 $win.AllowDrop = $true
 $win.Add_Drop({ param($s, $e)
   foreach ($item in @($e.Data.GetData([Windows.DataFormats]::FileDrop))) {
