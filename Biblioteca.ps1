@@ -653,7 +653,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $ui.Opts; $menu.IsOpen = $true
 }
 
-$version = '3.0'
+$version = '3.1'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -857,7 +857,7 @@ function Show-Settings {
   New-Title "Atualizações e suporte (versão $version)"
   $hint = New-Object Windows.Controls.TextBlock; $hint.Text = 'Repositório no GitHub (usuario/nome)'; [void]$p.Children.Add($hint)
   $repoBox = New-Object Windows.Controls.TextBox; $repoBox.Text = $cfg.repo; $repoBox.Padding = 4; [void]$p.Children.Add($repoBox)
-  foreach ($item in @(@('Verificar atualizações', { $cfg.repo = $repoBox.Text; $w.Close(); $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8; Test-Update -Manual }), @('Copiar relatório de erros', { Copy-Report }))) {
+  foreach ($item in @(@('Verificar atualizações', { $cfg.repo = $repoBox.Text; $w.Close(); $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8; Test-Update -Manual }), @('Copiar relatório de erros', { Copy-Report }), @('Amigos do GDV', { $w.Close(); Show-Amigos }))) {
     $x = New-Object Windows.Controls.Button; $x.Style = $win.FindResource([Windows.Controls.Button]); $x.Focusable = $true; $x.Content = $item[0]; $x.Margin = '0,8,0,0'; $x.Add_Click($item[1]); [void]$p.Children.Add($x)
   }
   $ok = New-Object Windows.Controls.Button; $ok.Style = $win.FindResource([Windows.Controls.Button]); $ok.Content = 'Salvar'; $ok.Margin = '0,16,0,0'; $ok.Padding = '0,8'; $ok.IsDefault = $true; $ok.Focusable = $true
@@ -1437,6 +1437,92 @@ $win.Show()
 Start-Entrance
 Start-Anim $win.Content ([Windows.UIElement]::OpacityProperty) 0 1 600
 [Windows.Threading.Dispatcher]::CurrentDispatcher.add_UnhandledException({ param($s, $e) Write-Log $e.Exception; $e.Handled = $true })
+# --- Amigos do GDV ---
+$amFile = Join-Path $dir 'amigos.json'
+$script:am = @{ key = ''; url = ''; nome = $env:USERNAME; uid = ''; refresh = ''; amigos = @() }
+if (Test-Path $amFile) { (Get-Content $amFile -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $script:am[$_.Name] = $_.Value } }
+$script:visto = @{}; $script:enviado = ''; $script:pulso = [datetime]::MinValue
+function Save-Amigos { $script:am | ConvertTo-Json -Depth 4 | Set-Content $amFile -Encoding UTF8 }
+
+function Get-Token {
+  if ($script:token -and (Get-Date) -lt $script:vence) { return $script:token }
+  if ($script:am.refresh) {
+    $r = Invoke-RestMethod "https://securetoken.googleapis.com/v1/token?key=$($script:am.key)" -Method Post -Body @{ grant_type = 'refresh_token'; refresh_token = $script:am.refresh } -TimeoutSec 4
+    $script:token = $r.id_token; $script:am.refresh = $r.refresh_token; $script:am.uid = $r.user_id
+  } else {
+    $r = Invoke-RestMethod "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$($script:am.key)" -Method Post -ContentType 'application/json' -Body '{"returnSecureToken":true}' -TimeoutSec 4
+    $script:token = $r.idToken; $script:am.refresh = $r.refreshToken; $script:am.uid = $r.localId
+  }
+  $script:vence = (Get-Date).AddMinutes(50); Save-Amigos
+  $script:token
+}
+function Get-Url($id) { $t = Get-Token; "$($script:am.url.TrimEnd('/'))/p/$id.json?auth=$t" }
+
+function Send-Status {
+  $jogo = "$($script:runningGame.name)"
+  if ($jogo -eq $script:enviado -and (Get-Date) -lt $script:pulso) { return }
+  $inicio = if ($jogo) { [DateTimeOffset]::new($script:started).ToUnixTimeMilliseconds() } else { 0 }
+  $body = @{ nome = $script:am.nome; jogo = $jogo; inicio = $inicio; visto = @{ '.sv' = 'timestamp' } } | ConvertTo-Json
+  $url = Get-Url (Get-Token | ForEach-Object { $script:am.uid })
+  Invoke-RestMethod $url -Method Put -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 4 | Out-Null
+  $script:enviado = $jogo; $script:pulso = (Get-Date).AddSeconds(60)
+}
+function Get-Amigos {
+  $agora = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+  foreach ($id in @($script:am.amigos)) {
+    if (-not $id) { continue }
+    try { $p = Invoke-RestMethod (Get-Url $id) -TimeoutSec 4 } catch { $p = $null }
+    $on = $p -and ($agora - $p.visto) -lt 180000
+    $texto = if (-not $p) { "$id - sem dados" } elseif (-not $on) { "$($p.nome) - offline" } elseif ($p.jogo) {
+      "$($p.nome) - jogando $($p.jogo) desde $([DateTimeOffset]::FromUnixTimeMilliseconds($p.inicio).LocalDateTime.ToString('HH:mm'))" } else { "$($p.nome) - online" }
+    $marca = if ($on -and $p.jogo) { "$($p.jogo)|$($p.inicio)" } else { '' }
+    if ($marca -and $script:visto[$id] -ne $marca -and $cfg.notify) { Show-Toast $texto }
+    $script:visto[$id] = $marca
+    $texto
+  }
+}
+
+function Show-Amigos {
+  $w = New-Object Windows.Window
+  $w.Title = 'Amigos do GDV'; $w.Width = 460; $w.SizeToContent = 'Height'; $w.WindowStartupLocation = 'CenterScreen'; $w.Topmost = $true
+  $p = New-Object Windows.Controls.StackPanel; $p.Margin = 16; $w.Content = $p
+  $campo = { param($rotulo, $valor)
+    $l = New-Object Windows.Controls.TextBlock; $l.Text = $rotulo; [void]$p.Children.Add($l)
+    $t = New-Object Windows.Controls.TextBox; $t.Text = $valor; $t.Margin = '0,2,0,8'; [void]$p.Children.Add($t); $t }
+  $botao = { param($rotulo, $acao) $b = New-Object Windows.Controls.Button; $b.Content = $rotulo; $b.Margin = '0,0,0,8'; $b.Padding = 6; $b.Add_Click($acao); [void]$p.Children.Add($b) }
+  $nome = & $campo 'Seu nome' $script:am.nome
+  $key = & $campo 'Chave de API do Firebase' $script:am.key
+  $url = & $campo 'URL do banco (https://...)' $script:am.url
+  $meu = & $campo 'Seu código (envie aos amigos)' $script:am.uid; $meu.IsReadOnly = $true
+  $novo = & $campo 'Código do amigo' ''
+  $lista = New-Object Windows.Controls.ListBox; $lista.Height = 160; $lista.Margin = '0,0,0,8'
+  $atualizar = { $lista.Items.Clear(); if ($script:am.uid) { Get-Amigos | ForEach-Object { [void]$lista.Items.Add($_) } } }
+  & $botao 'Salvar / adicionar amigo' {
+    $script:am.nome = $nome.Text; $script:am.key = $key.Text.Trim(); $script:am.url = $url.Text.Trim()
+    $id = $novo.Text.Trim()
+    if ($id -match '^\w+$' -and $script:am.amigos -notcontains $id) { $script:am.amigos = @($script:am.amigos) + $id; $novo.Text = '' }
+    Save-Amigos
+    try { $script:pulso = [datetime]::MinValue; Send-Status; $meu.Text = $script:am.uid; & $atualizar }
+    catch { [System.Windows.MessageBox]::Show("Não conectou: $_") | Out-Null }
+  }
+  [void]$p.Children.Add($lista)
+  & $botao 'Remover selecionado' {
+    $n = $lista.SelectedIndex
+    if ($n -ge 0) { $ids = @($script:am.amigos | Where-Object { $_ }); $script:am.amigos = @($ids | Where-Object { $_ -ne $ids[$n] }); Save-Amigos; & $atualizar }
+  }
+  try { & $atualizar } catch { Write-Log "Amigos: $_" }
+  [void]$w.ShowDialog()
+}
+
+$script:volta = 0
+$amTimer = New-Object Windows.Threading.DispatcherTimer
+$amTimer.Interval = [TimeSpan]::FromSeconds(10)
+$amTimer.Add_Tick({
+  if (-not ($script:am.key -and $script:am.url) -or -not (Test-Online)) { return }
+  try { Send-Status; if (($script:volta++ % 3) -eq 0 -and -not $script:runningGame) { $null = Get-Amigos } } catch { Write-Log "Amigos: $_" }
+})
+$amTimer.Start()
+
 Test-Update -Notify
 $hourly = New-Object Windows.Threading.DispatcherTimer
 $hourly.Interval = [TimeSpan]::FromMinutes(60)
