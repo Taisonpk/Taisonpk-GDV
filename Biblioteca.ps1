@@ -42,6 +42,8 @@ function Save-Games { ConvertTo-Json -InputObject @($games.ToArray()) | Set-Cont
   <Grid Margin="64,32">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="230"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left"><Image x:Name="Brand" Width="46" Height="46"/><TextBlock Text="GDV" FontSize="28" FontWeight="Bold" Margin="12,0,32,0" VerticalAlignment="Center"/><TextBlock x:Name="Count" FontSize="16" Opacity="0.6" VerticalAlignment="Center"/></StackPanel>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="Buscar  " Opacity="0.7" VerticalAlignment="Center"/><TextBox x:Name="Search" Width="220" Padding="6,3"/><ComboBox x:Name="Filter" Width="150" Margin="10,0,0,0" Foreground="Black"/></StackPanel>
+   <TextBlock x:Name="Sys" FontSize="13" Opacity="0.6" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,100,0"/>
    <TextBlock x:Name="Clock" FontSize="26" FontWeight="Light" HorizontalAlignment="Right"/>
    <ScrollViewer x:Name="Scroll" Grid.Row="1" Margin="0,28,0,0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
     <StackPanel x:Name="Row" Orientation="Horizontal" Margin="0,0,1800,0"/>
@@ -65,7 +67,7 @@ function Save-Games { ConvertTo-Json -InputObject @($games.ToArray()) | Set-Cont
    </Grid>
    <TextBlock x:Name="Hint" Grid.Row="3" HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="0.55" FontSize="14"/>
    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Left">
-    <Button x:Name="AddBtn" Content="Adicionar jogo"/><Button x:Name="Steam" Content="Importar da Steam"/><Button x:Name="Config" Content="Configurações"/><Button x:Name="Binds" Content="Controles"/><Button x:Name="Quit" Content="Sair"/>
+    <Button x:Name="AddBtn" Content="Adicionar jogo"/><Button x:Name="Steam" Content="Importar jogos"/><Button x:Name="Config" Content="Configurações"/><Button x:Name="Binds" Content="Controles"/><Button x:Name="Quit" Content="Sair"/>
    </StackPanel>
   </Grid>
  </Grid>
@@ -73,7 +75,7 @@ function Save-Games { ConvertTo-Json -InputObject @($games.ToArray()) | Set-Cont
 '@
 $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 $ui = @{}
-foreach ($n in 'Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
+foreach ($n in 'Search','Filter','Sys','Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
 
 Add-Type -AssemblyName System.Drawing
 $steamRoot = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
@@ -210,6 +212,10 @@ function Start-Anim($el, $prop, $from, $to, $ms) {
 function Show-Games {
   $ui.Row.Children.Clear()
   if ($script:i -ge $games.Count) { $script:i = [Math]::Max(0, $games.Count - 1) }
+  if ($games.Count -and -not (Test-Match $games[$script:i])) {
+    for ($k = 0; $k -lt $games.Count; $k++) { if (Test-Match $games[$k]) { $script:i = $k; break } }
+  }
+  $before = 0
   for ($k = 0; $k -lt $games.Count; $k++) {
     $g = $games[$k]; $sel = $k -eq $script:i
     $t = New-Object Windows.Controls.Border
@@ -239,6 +245,7 @@ function Show-Games {
     $t.Add_MouseLeftButtonDown({ param($s, $e) if ($e.ClickCount -ge 2) { Start-Game } else { $script:i = $s.Tag; Show-Games } })
     if ($sel) { $fx = New-Object Windows.Media.Effects.DropShadowEffect; $fx.BlurRadius = 30; $fx.ShadowDepth = 0; $fx.Color = 'White'; $fx.Opacity = 0.45; $t.Effect = $fx }
     $t.ToolTip = $g.name
+    if (-not (Test-Match $g)) { $t.Visibility = 'Collapsed' } elseif ($k -lt $script:i) { $before++ }
     [void]$ui.Row.Children.Add($t)
     if ($sel) {
       Start-Anim $t ([Windows.FrameworkElement]::WidthProperty) 118 180 160
@@ -251,7 +258,7 @@ function Show-Games {
     $logo = Get-Img (Find-Art $g 'logo') 800
     $hero = Get-Img (Find-Art $g 'hero') 1920
     $ui.Name.Text = $g.name
-    $ui.Scroll.ScrollToHorizontalOffset([Math]::Max(0, ($script:i - 1) * 132))
+    $ui.Scroll.ScrollToHorizontalOffset([Math]::Max(0, ($before - 1) * 132))
   } else { $ui.Name.Text = 'Adicione seu primeiro jogo' }
   $ui.Logo.Source = $logo
   $ui.Hint.Text = "$($cfg.kLeft) / $($cfg.kRight)  escolher     $($cfg.kPlay)  jogar     $($cfg.kMenu)  opções     Ctrl+Alt+$($cfg.kBack)  voltar"
@@ -264,6 +271,7 @@ function Show-Games {
     if (-not $hero) { $hero = $icon }
   }
   $ui.Icon.Source = $icon; $ui.Plat.Text = $plat
+  if ($plat -and $g.seconds) { $ui.Plat.Text = "$plat   •   $([Math]::Floor($g.seconds / 3600)) h $([Math]::Floor($g.seconds % 3600 / 60)) min jogados" }
   $ui.Badge.Visibility = if ($plat) { 'Visible' } else { 'Collapsed' }
   if ($plat) { $ui.Badge.Background = $platforms[$plat] }
   $ui.Bg.Source = $hero
@@ -271,7 +279,26 @@ function Show-Games {
   Start-Anim $ui.Bg ([Windows.UIElement]::OpacityProperty) 0 1 350
 }
 
-function Move-Sel($d) { if ($games.Count) { $script:i = ($script:i + $d + $games.Count) % $games.Count; Show-Games } }
+function Test-Match($g) {
+  $f = "$($ui.Filter.SelectedItem)"
+  ($g.name.IndexOf($ui.Search.Text, [StringComparison]::CurrentCultureIgnoreCase) -ge 0) -and
+  ($f -eq '' -or $f -eq 'Todos' -or ($f -eq 'Favoritos' -and $g.favorite) -or (Get-Platform $g) -eq $f)
+}
+$sound = $null
+try {
+  $ms = New-Object IO.MemoryStream; $bw = New-Object IO.BinaryWriter $ms; $count = 900
+  $bw.Write([char[]]'RIFF'); $bw.Write([int](36 + $count * 2)); $bw.Write([char[]]'WAVEfmt '); $bw.Write([int]16); $bw.Write([int16]1); $bw.Write([int16]1)
+  $bw.Write([int]22050); $bw.Write([int]44100); $bw.Write([int16]2); $bw.Write([int16]16); $bw.Write([char[]]'data'); $bw.Write([int]($count * 2))
+  for ($n = 0; $n -lt $count; $n++) { $bw.Write([int16](2500 * (1 - $n / $count) * [Math]::Sin($n * 0.25))) }
+  $ms.Position = 0; $sound = New-Object System.Media.SoundPlayer $ms; $sound.Load()
+} catch {}
+function Move-Sel($d) {
+  $k = $script:i
+  for ($n = 0; $n -lt $games.Count; $n++) {
+    $k = ($k + $d + $games.Count) % $games.Count
+    if (Test-Match $games[$k]) { $script:i = $k; if ($cfg.sounds -and $sound) { $sound.Play() }; Show-Games; return }
+  }
+}
 
 function Get-GameFolder($g) {
   if ($g.path -match '^steam://rungameid/(\d+)' -and $steamRoot) {
@@ -306,7 +333,7 @@ function Get-GameProcs {
 function Show-Window { $win.Show(); $win.WindowState = 'Maximized'; $win.Topmost = $true; [void]$win.Activate(); $win.Topmost = $false }
 
 $cfgFile = Join-Path $dir 'config.json'
-$cfg = @{ repo = ''; kLeft = 'Left'; kRight = 'Right'; kPlay = 'Return'; kHide = 'Escape'; kMenu = 'O'; kBack = 'B'; pLeft = 4; pRight = 8; pPlay = 4096; pHide = 8192; pBack = 48; fullscreen = $true; onLaunch = 'Esconder'; escHides = $true; confirmClose = $true; controller = $true; autoImport = $false; sort = 'Nome' }
+$cfg = @{ sgdbKey = ''; sounds = $true; pMenu = 32768; repo = ''; kLeft = 'Left'; kRight = 'Right'; kPlay = 'Return'; kHide = 'Escape'; kMenu = 'O'; kBack = 'B'; pLeft = 4; pRight = 8; pPlay = 4096; pHide = 8192; pBack = 48; fullscreen = $true; onLaunch = 'Esconder'; escHides = $true; confirmClose = $true; controller = $true; autoImport = $false; sort = 'Nome' }
 if (Test-Path $cfgFile) { (Get-Content $cfgFile -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $cfg[$_.Name] = $_.Value } }
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
@@ -345,15 +372,16 @@ function Show-GameMenu {
     if ($f -like '*.exe') { $f = Split-Path $f }
     if ($f -and (Test-Path -LiteralPath $f)) { Start-Process explorer.exe "`"$f`"" }
   }
+  Add-MenuItem $menu 'Buscar capa na internet' { Get-Art }
   foreach ($b in 'Cover','LogoBtn','HeroBtn','Ren','PlatBtn','Del') {
     $m = New-Object Windows.Controls.MenuItem; $m.Header = $ui[$b].Content; $m.Tag = $ui[$b]; $m.Style = $win.FindResource("Item")
     $m.Add_Click({ param($s, $e) $s.Tag.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Button]::ClickEvent))) })
     [void]$menu.Items.Add($m)
   }
-  $menu.PlacementTarget = $ui.Opts; $menu.IsOpen = $true
+  $script:menu = $menu; $menu.PlacementTarget = $ui.Opts; $menu.IsOpen = $true
 }
 
-$version = '1.2'
+$version = '1.3'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -388,9 +416,50 @@ function Test-Update([switch]$Manual) {
   }
 }
 
+function Add-Found($name, $path) {
+  if ($name -and $path -and -not ($games | Where-Object { $_.path -eq $path -or $_.name -eq $name })) {
+    [void]$games.Add([pscustomobject]@{ name = $name; path = $path; cover = '' })
+  }
+}
+function Import-Stores {
+  $before = $games.Count
+  Import-Steam
+  foreach ($f in Get-ChildItem "$env:ProgramData\Epic\EpicGamesLauncher\Data\Manifests\*.item" -ErrorAction SilentlyContinue) {
+    $j = Get-Content $f.FullName -Raw | ConvertFrom-Json
+    if ($j.AppName -eq $j.MainGameAppName) { Add-Found $j.DisplayName "com.epicgames.launcher://apps/$($j.AppName)?action=launch&silent=true" }
+  }
+  foreach ($k in Get-ChildItem 'HKLM:\SOFTWARE\WOW6432Node\GOG.com\Games' -ErrorAction SilentlyContinue) {
+    $v = Get-ItemProperty $k.PSPath; Add-Found $v.gameName $v.exe
+  }
+  foreach ($k in Get-ChildItem 'HKLM:\SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs' -ErrorAction SilentlyContinue) {
+    $v = Get-ItemProperty $k.PSPath
+    if ($v.InstallDir) { Add-Found (Split-Path $v.InstallDir.TrimEnd('/', '\') -Leaf) "uplay://launch/$($k.PSChildName)/0" }
+  }
+  Save-Games; Sort-Games; Show-Games
+  [System.Windows.MessageBox]::Show("Jogos novos: $($games.Count - $before)", 'GDV') | Out-Null
+}
+function Get-Art {
+  if (-not $cfg.sgdbKey) { [System.Windows.MessageBox]::Show('Informe a chave do SteamGridDB em Configurações.', 'GDV') | Out-Null; return }
+  $g = $games[$script:i]; $api = 'https://www.steamgriddb.com/api/v2'; $head = @{ Authorization = "Bearer $($cfg.sgdbKey)" }
+  try {
+    [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+    $hit = (Invoke-RestMethod "$api/search/autocomplete/$([Uri]::EscapeDataString($g.name))" -Headers $head -TimeoutSec 10).data | Select-Object -First 1
+    if (-not $hit) { throw 'Jogo não encontrado.' }
+    foreach ($kind in @(@('cover', 'grids', '?dimensions=600x900'), @('hero', 'heroes', ''), @('logo', 'logos', ''))) {
+      $url = ((Invoke-RestMethod "$api/$($kind[1])/game/$($hit.id)$($kind[2])" -Headers $head -TimeoutSec 10).data | Where-Object { $_.url -match '\.(png|jpe?g)$' } | Select-Object -First 1).url
+      if ($url) {
+        $file = Join-Path $dir "sgdb_$($hit.id)_$($kind[0])$([IO.Path]::GetExtension($url))"
+        (New-Object Net.WebClient).DownloadFile($url, $file)
+        Set-Field $g $kind[0] $file
+      }
+    }
+    Show-Games
+  } catch { Write-Log "Capas: $_"; [System.Windows.MessageBox]::Show("Não foi possível buscar: $_", 'GDV') | Out-Null }
+}
+
 function Show-Settings {
   $w = New-Object Windows.Window
-  $w.Title = 'Configurações'; $w.Width = 460; $w.SizeToContent = 'Height'; $w.Owner = $win; $w.WindowStartupLocation = 'CenterOwner'; $w.Background = '#141B33'; $w.Foreground = 'White'; $w.FontSize = 14; $w.ResizeMode = 'NoResize'
+  $w.Title = 'Configurações'; $w.Width = 460; $w.SizeToContent = 'Height'; $w.Owner = $win; $w.WindowStartupLocation = 'CenterOwner'; $w.Add_PreviewKeyDown({ param($s, $e) if ("$($e.Key)" -eq 'Escape') { $s.Close() } }); $w.Background = '#141B33'; $w.Foreground = 'White'; $w.FontSize = 14; $w.ResizeMode = 'NoResize'
   $p = New-Object Windows.Controls.StackPanel; $p.Margin = 20; $w.Content = $p
   function New-Title($t) { $l = New-Object Windows.Controls.TextBlock; $l.Text = $t; $l.FontSize = 16; $l.FontWeight = 'SemiBold'; $l.Margin = '0,14,0,6'; [void]$p.Children.Add($l) }
   function New-Check($t, $on) { $c = New-Object Windows.Controls.CheckBox; $c.Content = $t; $c.IsChecked = [bool]$on; $c.Margin = '0,4'; $c.Foreground = 'White'; [void]$p.Children.Add($c); $c }
@@ -406,6 +475,9 @@ function Show-Settings {
   New-Title 'Biblioteca'
   $imp = New-Check 'Importar jogos novos da Steam ao iniciar' $cfg.autoImport
   $sort = New-Combo @('Nome','Jogados recentemente') $cfg.sort
+  $snd = New-Check 'Sons de navegação' $cfg.sounds
+  New-Title 'Chave do SteamGridDB (capas automáticas)'
+  $keyBox = New-Object Windows.Controls.PasswordBox; $keyBox.Password = $cfg.sgdbKey; [void]$p.Children.Add($keyBox)
   New-Title 'Abrir na Steam'
   $links = New-Object Windows.Controls.WrapPanel; [void]$p.Children.Add($links)
   $pages = [ordered]@{ 'Configurações'='steam://settings'; 'Downloads'='steam://open/downloads'; 'Amigos'='steam://open/friends'; 'Loja'='steam://store'; 'Biblioteca'='steam://open/games' }
@@ -417,13 +489,14 @@ function Show-Settings {
   $hint = New-Object Windows.Controls.TextBlock; $hint.Text = 'Repositório no GitHub (usuario/nome)'; [void]$p.Children.Add($hint)
   $repoBox = New-Object Windows.Controls.TextBox; $repoBox.Text = $cfg.repo; $repoBox.Padding = 4; [void]$p.Children.Add($repoBox)
   foreach ($item in @(@('Verificar atualizações', { $cfg.repo = $repoBox.Text; $w.Close(); $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8; Test-Update -Manual }), @('Copiar relatório de erros', { Copy-Report }))) {
-    $x = New-Object Windows.Controls.Button; $x.Style = $win.FindResource([Windows.Controls.Button]); $x.Content = $item[0]; $x.Margin = '0,8,0,0'; $x.Add_Click($item[1]); [void]$p.Children.Add($x)
+    $x = New-Object Windows.Controls.Button; $x.Style = $win.FindResource([Windows.Controls.Button]); $x.Focusable = $true; $x.Content = $item[0]; $x.Margin = '0,8,0,0'; $x.Add_Click($item[1]); [void]$p.Children.Add($x)
   }
-  $ok = New-Object Windows.Controls.Button; $ok.Style = $win.FindResource([Windows.Controls.Button]); $ok.Content = 'Salvar'; $ok.Margin = '0,16,0,0'; $ok.Padding = '0,8'; $ok.IsDefault = $true
+  $ok = New-Object Windows.Controls.Button; $ok.Style = $win.FindResource([Windows.Controls.Button]); $ok.Content = 'Salvar'; $ok.Margin = '0,16,0,0'; $ok.Padding = '0,8'; $ok.IsDefault = $true; $ok.Focusable = $true
   $ok.Add_Click({ $w.DialogResult = $true }); [void]$p.Children.Add($ok)
+  $script:dialog = $w
   if (-not $w.ShowDialog()) { return }
   $cfg.fullscreen = $full.IsChecked; $cfg.escHides = $esc.IsChecked; $cfg.controller = $pad.IsChecked
-  $cfg.onLaunch = $launch.SelectedItem; $cfg.confirmClose = $conf.IsChecked; $cfg.autoImport = $imp.IsChecked; $cfg.sort = $sort.SelectedItem; $cfg.repo = $repoBox.Text
+  $cfg.onLaunch = $launch.SelectedItem; $cfg.confirmClose = $conf.IsChecked; $cfg.autoImport = $imp.IsChecked; $cfg.sort = $sort.SelectedItem; $cfg.repo = $repoBox.Text; $cfg.sounds = $snd.IsChecked; $cfg.sgdbKey = $keyBox.Password
   $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8
   if ($boot.IsChecked) { Set-ItemProperty $runKey GDV ('"' + [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName + '"') }
   else { Remove-ItemProperty $runKey GDV -ErrorAction SilentlyContinue }
@@ -442,7 +515,7 @@ function Start-Game {
     }
     Start-Process @opt
     Set-Field $g 'last' (Get-Date -Format 's')
-    $script:folder = Get-GameFolder $g; $script:running = $g.name
+    $script:runningGame = $g; $script:folder = Get-GameFolder $g; $script:running = $g.name
     if ($cfg.onLaunch -eq 'Esconder') { $win.Hide() } elseif ($cfg.onLaunch -eq 'Minimizar') { $win.WindowState = 'Minimized' }
   } catch { Write-Log "Abrir $($g.name): $_"; [System.Windows.MessageBox]::Show("Não foi possível abrir:`n$p`n`n$_") | Out-Null }
 }
@@ -498,7 +571,7 @@ function Import-Steam {
 
 $ui.Play.Add_Click({ Start-Game })
 $ui.AddBtn.Add_Click({ Add-Game })
-$ui.Steam.Add_Click({ Import-Steam })
+$ui.Steam.Add_Click({ Import-Stores })
 $ui.Stop.Add_Click({ Stop-Game })
 $ui.PlatBtn.Add_Click({
   if (-not $games.Count) { return }
@@ -530,6 +603,7 @@ $ui.Del.Add_Click({
   }
 })
 $win.Add_PreviewKeyDown({ param($s, $e)
+  if ($ui.Search.IsKeyboardFocused) { if ("$($e.Key)" -eq 'Return' -or "$($e.Key)" -eq 'Escape') { [void]$win.Focus(); [Windows.Input.Keyboard]::ClearFocus(); [void]$win.Focus(); $e.Handled = $true }; return }
   $k = "$($e.Key)"
   if ($k -eq $cfg.kLeft) { Move-Sel -1 }
   elseif ($k -eq $cfg.kRight) { Move-Sel 1 }
@@ -586,6 +660,8 @@ $timer.Add_Tick({
   $b = [int]$s.buttons
   if ($s.lx -lt -16000) { $b = $b -bor 4 }
   if ($s.lx -gt 16000) { $b = $b -bor 8 }
+  if ($s.ly -gt 16000) { $b = $b -bor 1 }
+  if ($s.ly -lt -16000) { $b = $b -bor 2 }
   $new = $b -band (-bnot $script:prev); $script:prev = $b
   if ($script:capture) {
     if ($script:capture -like 'p*') {
@@ -595,7 +671,15 @@ $timer.Add_Tick({
   }
   if (-not $cfg.controller) { return }
   if (($b -band $cfg.pBack) -eq $cfg.pBack -and ($new -band $cfg.pBack)) { Show-Window; return }
+  $inMenu = $script:menu -and $script:menu.IsOpen
+  $inDialog = $script:dialog -and $script:dialog.IsActive
+  if ($inMenu -or $inDialog) {
+    $keys = if ($inMenu) { @{ 1='{UP}'; 2='{DOWN}'; 4096='{ENTER}'; 8192='{ESC}' } } else { @{ 1='+{TAB}'; 2='{TAB}'; 4='{LEFT}'; 8='{RIGHT}'; 4096=' '; 8192='{ESC}' } }
+    foreach ($bit in @($keys.Keys)) { if ($new -band $bit) { [System.Windows.Forms.SendKeys]::SendWait($keys[$bit]) } }
+    return
+  }
   if (-not $win.IsActive) { return }
+  if ($new -band $cfg.pMenu) { Show-GameMenu; return }
   if (($new -band $cfg.pLeft) -and ($b -band $cfg.pLeft) -eq $cfg.pLeft) { Move-Sel -1 }
   if (($new -band $cfg.pRight) -and ($b -band $cfg.pRight) -eq $cfg.pRight) { Move-Sel 1 }
   if (($new -band $cfg.pPlay) -and ($b -band $cfg.pPlay) -eq $cfg.pPlay) { Start-Game }
@@ -603,7 +687,7 @@ $timer.Add_Tick({
 })
 
 $actions = [ordered]@{ kLeft='Teclado: anterior'; kRight='Teclado: próximo'; kPlay='Teclado: jogar'; kMenu='Teclado: opções do jogo'; kHide='Teclado: esconder ou fechar'; kBack='Teclado: voltar (Ctrl+Alt+)'
-  pLeft='Controle: anterior'; pRight='Controle: próximo'; pPlay='Controle: jogar'; pHide='Controle: esconder'; pBack='Controle: voltar ao GDV' }
+  pMenu='Controle: opções do jogo'; pLeft='Controle: anterior'; pRight='Controle: próximo'; pPlay='Controle: jogar'; pHide='Controle: esconder'; pBack='Controle: voltar ao GDV' }
 $padNames = @{ 1='↑'; 2='↓'; 4='←'; 8='→'; 16='Start'; 32='Back'; 64='L3'; 128='R3'; 256='LB'; 512='RB'; 4096='A'; 8192='B'; 16384='X'; 32768='Y' }
 
 function Update-Binds {
@@ -643,6 +727,21 @@ function Show-Binds {
 $ui.Binds.Add_Click({ Show-Binds })
 
 $timer.Start()
+$info = New-Object Microsoft.VisualBasic.Devices.ComputerInfo
+$slow = New-Object Windows.Threading.DispatcherTimer
+$slow.Interval = [TimeSpan]::FromSeconds(30)
+$slow.Add_Tick({
+  if ($script:runningGame -and @(Get-GameProcs).Count) { Set-Field $script:runningGame 'seconds' ([int]$script:runningGame.seconds + 30) }
+  $text = "RAM $([int](100 - 100 * $info.AvailablePhysicalMemory / $info.TotalPhysicalMemory))%"
+  $power = [System.Windows.Forms.SystemInformation]::PowerStatus
+  if ($power.BatteryLifePercent -le 1 -and "$($power.BatteryChargeStatus)" -notmatch 'NoSystemBattery') { $text += "   Bateria $([int]($power.BatteryLifePercent * 100))%" }
+  $ui.Sys.Text = $text
+})
+$slow.Start()
+foreach ($x in @('Todos','Favoritos') + @($platforms.Keys)) { [void]$ui.Filter.Items.Add($x) }
+$ui.Filter.SelectedIndex = 0
+$ui.Filter.Add_SelectionChanged({ Show-Games })
+$ui.Search.Add_TextChanged({ Show-Games })
 
 $tray = New-Object System.Windows.Forms.NotifyIcon
 $exe = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
