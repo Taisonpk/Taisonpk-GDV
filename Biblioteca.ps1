@@ -47,20 +47,20 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
   <Grid Margin="64,32">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="290"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top"><Image x:Name="Brand" Width="46" Height="46"/><TextBlock Text="G D V" Foreground="#E6C877" FontSize="30" FontWeight="Bold" Margin="12,0,32,0" VerticalAlignment="Center"/><TextBlock x:Name="Count" FontSize="16" Opacity="0.6" VerticalAlignment="Center"/></StackPanel>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top"><Border Background="#CC0B0B12" BorderBrush="#00F0FF" BorderThickness="0,0,0,3" CornerRadius="18,0,18,0" Padding="16,6"><StackPanel Orientation="Horizontal">
-     <TextBlock Text="⌕" FontSize="24" Foreground="#FCEE0A" VerticalAlignment="Center" Margin="0,-4,10,0"/>
-     <Grid><TextBlock x:Name="SearchHint" Text="Buscar jogo..." Opacity="0.5" FontSize="17" VerticalAlignment="Center" Margin="3,0,0,0" IsHitTestVisible="False"/>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,100,0"><Border Background="#CC0B0B12" BorderBrush="#00F0FF" BorderThickness="0,0,0,3" CornerRadius="18,0,18,0" Padding="16,6"><StackPanel Orientation="Horizontal">
+     <TextBlock x:Name="Lupa" Text="⌕" FontSize="28" Foreground="White" Background="Transparent" Cursor="Hand" ToolTip="Pesquisar" VerticalAlignment="Center" Margin="0,-4,0,0"/>
+     <Grid x:Name="SearchBox" Visibility="Collapsed" Margin="10,0,0,0"><TextBlock x:Name="SearchHint" Text="Buscar jogo..." Opacity="0.5" FontSize="17" VerticalAlignment="Center" Margin="3,0,0,0" IsHitTestVisible="False"/>
       <TextBox x:Name="Search" Width="220" FontSize="17" Background="Transparent" Foreground="White" CaretBrush="#FCEE0A" BorderThickness="0" VerticalContentAlignment="Center">
        <TextBox.Triggers>
         <EventTrigger RoutedEvent="GotKeyboardFocus"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="Width" To="360" Duration="0:0:0.25"/></Storyboard></BeginStoryboard></EventTrigger>
         <EventTrigger RoutedEvent="LostKeyboardFocus"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="Width" To="220" Duration="0:0:0.25"/></Storyboard></BeginStoryboard></EventTrigger>
-       </TextBox.Triggers></TextBox></Grid></StackPanel></Border><ComboBox x:Name="Filter" Width="150" Margin="10,0,0,0" Foreground="Black"/></StackPanel>
-   <TextBlock x:Name="Sys" FontSize="13" Opacity="0.6" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,100,0"/>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,72,0,0">
+       </TextBox.Triggers></TextBox></Grid></StackPanel></Border><ComboBox x:Name="Filter" Visibility="Collapsed" Width="150" Margin="10,0,0,0" Foreground="Black"/></StackPanel>
+   <TextBlock x:Name="Sys" Visibility="Collapsed" FontSize="13" Opacity="0.6" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,100,0"/>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,56,0,0"><Button x:Name="MenuBtn" Content="☰ Menu" Margin="0,0,12,0" FontSize="14"/>
     <Button x:Name="Min" Content="—" Margin="0,0,4,0" FontSize="14"/><Button x:Name="CloseBtn" Content="✕" Background="#FF2A6D" Foreground="White" Margin="0" FontSize="14"/>
    </StackPanel>
    <TextBlock x:Name="Clock" FontSize="26" FontWeight="Light" HorizontalAlignment="Right"/>
-   <StackPanel x:Name="Tabs" Orientation="Horizontal" Margin="0,72,0,0"/>
+   <StackPanel x:Name="Tabs" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="300,6,0,0"/>
    <ScrollViewer x:Name="Scroll" Grid.Row="1" Margin="0,16,0,0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
     <WrapPanel x:Name="Row" Orientation="Horizontal" Margin="0,0,1800,0"/>
    </ScrollViewer>
@@ -74,11 +74,11 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
       <Button x:Name="VPause" Content="PAUSAR" FontSize="13" Margin="0,0,4,0"/><Button x:Name="VMute" FontSize="13" Margin="0,0,4,0"/><Button x:Name="VDown" Content="VOL −" FontSize="13" Margin="0,0,4,0"/><Button x:Name="VUp" Content="VOL +" FontSize="13" Margin="0"/>
      </StackPanel></StackPanel>
     <StackPanel Grid.Row="1">
-    <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+    <StackPanel Orientation="Horizontal" Margin="0,20,0,0" Visibility="Collapsed">
      <Image x:Name="Icon" Width="44" Height="44" Margin="0,0,14,0"/>
      <Border x:Name="Badge" CornerRadius="8" Padding="14,5" VerticalAlignment="Center"><TextBlock x:Name="Plat" FontSize="16" FontWeight="SemiBold"/></Border>
     </StackPanel>
-    <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+    <StackPanel Orientation="Horizontal" Margin="0,20,0,0" Visibility="Collapsed">
      <Button x:Name="Stop" Content="Fechar jogo" Background="#FF2A6D" Foreground="White" Visibility="Collapsed"/>
      <Button x:Name="Play" Content="Jogar" Background="#FCEE0A" FontWeight="Bold" FontSize="20" MinWidth="240"/>
      <Button x:Name="Opts" Content="Opções do jogo"/><StackPanel Visibility="Collapsed"><Button x:Name="Cover" Content="Trocar capa"/><Button x:Name="LogoBtn" Content="Trocar logo"/><Button x:Name="HeroBtn" Content="Trocar fundo"/>
@@ -88,8 +88,8 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
    </Grid>
    <TextBlock x:Name="Hint" Grid.Row="3" HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="0.55" FontSize="14"/>
    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Left">
-    <Viewbox Width="50" Height="62" Margin="0,0,6,0" IsHitTestVisible="False"><Canvas Width="80" Height="100"><Ellipse Canvas.Left="24" Canvas.Top="66" Width="32" Height="32" Fill="#22386E"/><Ellipse Canvas.Left="6" Canvas.Top="6" Width="68" Height="66" Fill="#4B2E83"/><Ellipse Canvas.Left="13" Canvas.Top="22" Width="54" Height="48" Fill="#FFE0C2"/><Path Data="M12,38 Q18,10 44,14 Q64,16 68,40 Q50,36 42,26 Q32,38 12,38 Z" Fill="#4B2E83"/><Ellipse Canvas.Left="23" Canvas.Top="41" Width="10" Height="14" Fill="#1B1B2F"/><Ellipse Canvas.Left="47" Canvas.Top="41" Width="10" Height="14" Fill="#1B1B2F"/><Ellipse Canvas.Left="25" Canvas.Top="43" Width="4" Height="5" Fill="White"/><Ellipse Canvas.Left="49" Canvas.Top="43" Width="4" Height="5" Fill="White"/><Path Data="M35,60 Q40,65 45,60" Stroke="#A0453A" StrokeThickness="2"/><Path Data="M10,44 Q10,2 40,2 Q70,2 70,44" Stroke="#00F0FF" StrokeThickness="6"/><Ellipse Canvas.Left="3" Canvas.Top="34" Width="14" Height="22" Fill="#00F0FF"/><Ellipse Canvas.Left="63" Canvas.Top="34" Width="14" Height="22" Fill="#00F0FF"/><Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform><Canvas.Triggers><EventTrigger RoutedEvent="Loaded"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="0" To="-6" BeginTime="0:0:0" Duration="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever"/></Storyboard></BeginStoryboard></EventTrigger></Canvas.Triggers></Canvas></Viewbox><Viewbox Width="50" Height="62" Margin="0,0,6,0" IsHitTestVisible="False"><Canvas Width="80" Height="100"><Ellipse Canvas.Left="24" Canvas.Top="66" Width="32" Height="32" Fill="#FCEE0A"/><Ellipse Canvas.Left="6" Canvas.Top="6" Width="68" Height="66" Fill="#FF2A6D"/><Ellipse Canvas.Left="13" Canvas.Top="22" Width="54" Height="48" Fill="#FFE0C2"/><Path Data="M12,38 Q18,10 44,14 Q64,16 68,40 Q50,36 42,26 Q32,38 12,38 Z" Fill="#FF2A6D"/><Ellipse Canvas.Left="23" Canvas.Top="41" Width="10" Height="14" Fill="#1B1B2F"/><Ellipse Canvas.Left="47" Canvas.Top="41" Width="10" Height="14" Fill="#1B1B2F"/><Ellipse Canvas.Left="25" Canvas.Top="43" Width="4" Height="5" Fill="White"/><Ellipse Canvas.Left="49" Canvas.Top="43" Width="4" Height="5" Fill="White"/><Path Data="M35,60 Q40,65 45,60" Stroke="#A0453A" StrokeThickness="2"/><Polygon Points="10,28 14,0 34,12" Fill="#FF2A6D"/><Polygon Points="70,28 66,0 46,12" Fill="#FF2A6D"/><Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform><Canvas.Triggers><EventTrigger RoutedEvent="Loaded"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="0" To="-6" BeginTime="0:0:0.4" Duration="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever"/></Storyboard></BeginStoryboard></EventTrigger></Canvas.Triggers></Canvas></Viewbox><Button x:Name="ViewBtn" Content="Modo de ver"/><Button x:Name="AddBtn" Content="Adicionar jogo"/><Button x:Name="Steam" Content="Importar jogos"/><Button x:Name="Config" Content="Configurações"/><Button x:Name="Binds" Content="Controles"/><Button x:Name="Update" Content="Atualizar GDV" Background="#00F0FF" Visibility="Collapsed"/><Button x:Name="Quick" Content="Menu rápido"/><Button x:Name="Quit" Content="Sair"/>
-   </StackPanel>
+    <Viewbox Width="50" Height="62" Margin="0,0,6,0" IsHitTestVisible="False"><Canvas Width="80" Height="100"><Ellipse Canvas.Left="24" Canvas.Top="66" Width="32" Height="32" Fill="#22386E"/><Ellipse Canvas.Left="6" Canvas.Top="6" Width="68" Height="66" Fill="#4B2E83"/><Ellipse Canvas.Left="13" Canvas.Top="22" Width="54" Height="48" Fill="#FFE0C2"/><Path Data="M12,38 Q18,10 44,14 Q64,16 68,40 Q50,36 42,26 Q32,38 12,38 Z" Fill="#4B2E83"/><Ellipse Canvas.Left="23" Canvas.Top="41" Width="10" Height="14" Fill="#1B1B2F"/><Ellipse Canvas.Left="47" Canvas.Top="41" Width="10" Height="14" Fill="#1B1B2F"/><Ellipse Canvas.Left="25" Canvas.Top="43" Width="4" Height="5" Fill="White"/><Ellipse Canvas.Left="49" Canvas.Top="43" Width="4" Height="5" Fill="White"/><Path Data="M35,60 Q40,65 45,60" Stroke="#A0453A" StrokeThickness="2"/><Path Data="M10,44 Q10,2 40,2 Q70,2 70,44" Stroke="#00F0FF" StrokeThickness="6"/><Ellipse Canvas.Left="3" Canvas.Top="34" Width="14" Height="22" Fill="#00F0FF"/><Ellipse Canvas.Left="63" Canvas.Top="34" Width="14" Height="22" Fill="#00F0FF"/><Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform><Canvas.Triggers><EventTrigger RoutedEvent="Loaded"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="0" To="-6" BeginTime="0:0:0" Duration="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever"/></Storyboard></BeginStoryboard></EventTrigger></Canvas.Triggers></Canvas></Viewbox><Viewbox Width="50" Height="62" Margin="0,0,6,0" IsHitTestVisible="False"><Canvas Width="80" Height="100"><Ellipse Canvas.Left="24" Canvas.Top="66" Width="32" Height="32" Fill="#FCEE0A"/><Ellipse Canvas.Left="6" Canvas.Top="6" Width="68" Height="66" Fill="#FF2A6D"/><Ellipse Canvas.Left="13" Canvas.Top="22" Width="54" Height="48" Fill="#FFE0C2"/><Path Data="M12,38 Q18,10 44,14 Q64,16 68,40 Q50,36 42,26 Q32,38 12,38 Z" Fill="#FF2A6D"/><Ellipse Canvas.Left="23" Canvas.Top="41" Width="10" Height="14" Fill="#1B1B2F"/><Ellipse Canvas.Left="47" Canvas.Top="41" Width="10" Height="14" Fill="#1B1B2F"/><Ellipse Canvas.Left="25" Canvas.Top="43" Width="4" Height="5" Fill="White"/><Ellipse Canvas.Left="49" Canvas.Top="43" Width="4" Height="5" Fill="White"/><Path Data="M35,60 Q40,65 45,60" Stroke="#A0453A" StrokeThickness="2"/><Polygon Points="10,28 14,0 34,12" Fill="#FF2A6D"/><Polygon Points="70,28 66,0 46,12" Fill="#FF2A6D"/><Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform><Canvas.Triggers><EventTrigger RoutedEvent="Loaded"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="0" To="-6" BeginTime="0:0:0.4" Duration="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever"/></Storyboard></BeginStoryboard></EventTrigger></Canvas.Triggers></Canvas></Viewbox><StackPanel x:Name="Bar" Orientation="Horizontal" Visibility="Collapsed"><Button x:Name="ViewBtn" Content="Modo de ver"/><Button x:Name="AddBtn" Content="Adicionar jogo"/><Button x:Name="Steam" Content="Importar jogos"/><Button x:Name="Config" Content="Configurações"/><Button x:Name="Binds" Content="Controles"/><Button x:Name="Update" Content="Atualizar GDV" Background="#00F0FF" Visibility="Collapsed"/><Button x:Name="Quick" Content="Menu rápido"/><Button x:Name="Quit" Content="Sair"/>
+   </StackPanel></StackPanel>
   </Grid>
  </Grid>
 </Window>
@@ -459,9 +459,10 @@ function Show-Tabs {
   $ui.Tabs.Children.Clear()
   foreach ($name in $ui.Filter.Items) {
     if ($name -ne 'Todos' -and $name -ne 'Favoritos' -and -not ($games | Where-Object { (Get-Platform $_) -eq $name })) { continue }
-    $x = New-Object Windows.Controls.Button; $x.Style = $win.FindResource([Windows.Controls.Button]); $x.Content = $name.ToUpper(); $x.Tag = $name; $x.Margin = '0,0,4,0'; $x.FontSize = 14
-    if ($name -ne $ui.Filter.SelectedItem) { $x.Background = '#22FFFFFF'; $x.Foreground = 'White' }
-    $x.Add_Click({ param($s, $e) $ui.Filter.SelectedItem = $s.Tag })
+    $x = New-Object Windows.Controls.Border; $x.Tag = $name; $x.Background = 'Transparent'; $x.Cursor = 'Hand'; $x.Padding = '4,6'; $x.Margin = '0,0,22,0'; $x.BorderThickness = '0,0,0,3'
+    $l = New-Object Windows.Controls.TextBlock; $l.Text = $name.ToUpper(); $l.FontSize = 20; $l.FontWeight = 'Bold'; $l.Foreground = '#B8BCC8'; $x.Child = $l; $x.BorderBrush = 'Transparent'
+    if ($name -eq $ui.Filter.SelectedItem) { $l.Foreground = 'White'; $x.BorderBrush = '#1A9FFF' }
+    $x.Add_MouseLeftButtonUp({ param($s, $e) $ui.Filter.SelectedItem = $s.Tag })
     [void]$ui.Tabs.Children.Add($x)
   }
 }
@@ -659,10 +660,10 @@ function Show-GameMenu {
     $m.Add_Click({ param($s, $e) $s.Tag.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Button]::ClickEvent))) })
     [void]$menu.Items.Add($m)
   }
-  $script:menu = $menu; $menu.PlacementTarget = $ui.Opts; $menu.IsOpen = $true
+  $script:menu = $menu; $menu.PlacementTarget = $win.FindName('MenuBtn'); $menu.IsOpen = $true
 }
 
-$version = '3.3'
+$version = '3.4'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -1141,6 +1142,21 @@ $ui.Play.Add_Click({ Start-Game })
 $ui.AddBtn.Add_Click({ Add-Game })
 $ui.Steam.Add_Click({ Import-Stores })
 $ui.Stop.Add_Click({ Stop-Game })
+$win.FindName('Lupa').Add_MouseLeftButtonUp({ $win.FindName('SearchBox').Visibility = 'Visible'; $win.UpdateLayout(); [void]$ui.Search.Focus() })
+$ui.Search.Add_LostKeyboardFocus({ if (-not $ui.Search.Text) { $win.FindName('SearchBox').Visibility = 'Collapsed' } })
+$win.FindName('MenuBtn').Add_Click({
+  $menu = New-Object Windows.Controls.ContextMenu; $menu.Style = $win.FindResource('Menu')
+  if ($games.Count -and $ui.Plat.Text) { Add-MenuItem $menu $ui.Plat.Text {}; $menu.Items[0].IsEnabled = $false }
+  $itens = @($ui.Play, $ui.Stop, $ui.Opts) + @($win.FindName('Bar').Children)
+  foreach ($b in $itens) {
+    if ($b -eq $ui.Stop -and -not @(Get-GameProcs).Count) { continue }
+    if ($b -ne $ui.Stop -and $b.Visibility -ne 'Visible') { continue }
+    $m = New-Object Windows.Controls.MenuItem; $m.Header = $b.Content; $m.Tag = $b; $m.Style = $win.FindResource('Item')
+    $m.Add_Click({ param($s, $e) $s.Tag.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Button]::ClickEvent))) })
+    [void]$menu.Items.Add($m)
+  }
+  $script:menu = $menu; $menu.PlacementTarget = $win.FindName('MenuBtn'); $menu.IsOpen = $true
+})
 function Set-View {
   $lado = $cfg.view -in 'Lista', 'Grade'
   $ui.Row.Orientation = if ($cfg.view -eq 'Lista') { 'Vertical' } else { 'Horizontal' }
