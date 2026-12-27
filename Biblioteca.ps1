@@ -431,9 +431,10 @@ function Get-GameProcs {
 function Show-Window { $win.Show(); Set-WindowMode; $win.Topmost = $true; [void]$win.Activate(); $win.Topmost = $false }
 
 $cfgFile = Join-Path $dir 'config.json'
-$cfg = @{ volStart = 70; volNav = 60; res = 'Automática'; splash = $true; layout = 'Tela cheia'; scale = 100; details = $true; intro = $true; pinHash = ''; pinStart = $false; kQuick = 'F1'; pQuick = 16384; size = 'Médio'; anim = $true; performance = $false; notify = $true; sgdbKey = ''; sounds = $true; pMenu = 32768; repo = ''; kLeft = 'Left'; kRight = 'Right'; kPlay = 'Return'; kHide = 'Escape'; kMenu = 'O'; kBack = 'B'; pLeft = 4; pRight = 8; pPlay = 4096; pHide = 8192; pBack = 48; fullscreen = $true; onLaunch = 'Esconder'; escHides = $true; confirmClose = $true; controller = $true; autoImport = $false; sort = 'Nome' }
+$cfg = @{ ignored = @(); volStart = 70; volNav = 60; res = 'Automática'; splash = $true; layout = 'Tela cheia'; scale = 100; details = $true; intro = $true; pinHash = ''; pinStart = $false; kQuick = 'F1'; pQuick = 16384; size = 'Médio'; anim = $true; performance = $false; notify = $true; sgdbKey = ''; sounds = $true; pMenu = 32768; repo = ''; kLeft = 'Left'; kRight = 'Right'; kPlay = 'Return'; kHide = 'Escape'; kMenu = 'O'; kBack = 'B'; pLeft = 4; pRight = 8; pPlay = 4096; pHide = 8192; pBack = 48; fullscreen = $true; onLaunch = 'Esconder'; escHides = $true; confirmClose = $true; controller = $true; autoImport = $true; sort = 'Nome' }
 if (Test-Path $cfgFile) { (Get-Content $cfgFile -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $cfg[$_.Name] = $_.Value } }
 if (-not $cfg.v17) { $cfg.onLaunch = 'Minimizar'; $cfg.v17 = $true }
+if (-not $cfg.v21) { $cfg.autoImport = $true; $cfg.v21 = $true }
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
 function Set-Field($g, $name, $value) { $g | Add-Member -NotePropertyName $name -NotePropertyValue $value -Force; Save-Games }
@@ -498,7 +499,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $ui.Opts; $menu.IsOpen = $true
 }
 
-$version = '2.0'
+$version = '2.1'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -538,16 +539,17 @@ function Test-Update([switch]$Manual, [switch]$Notify) {
 }
 
 function Add-Found($name, $path) {
-  if ($name -and $path -and -not ($games | Where-Object { $_.path -eq $path -or $_.name -eq $name })) {
+  if ($name -and $path -and @($cfg.ignored) -notcontains $path -and -not ($games | Where-Object { $_.path -eq $path -or $_.name -eq $name })) {
     [void]$games.Add([pscustomobject]@{ name = $name; path = $path; cover = '' })
   }
 }
-function Import-Stores {
-  $before = $games.Count
+function Import-Stores([switch]$Silent) {
+  $old = @($games.ToArray())
+  if (-not $Silent) { $cfg.ignored = @(); $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8 }
   Import-Steam
   foreach ($f in Get-ChildItem "$env:ProgramData\Epic\EpicGamesLauncher\Data\Manifests\*.item" -ErrorAction SilentlyContinue) {
     $j = Get-Content $f.FullName -Raw | ConvertFrom-Json
-    if ($j.AppName -eq $j.MainGameAppName) { Add-Found $j.DisplayName "com.epicgames.launcher://apps/$($j.AppName)?action=launch&silent=true" }
+    if ($j.AppName -eq $j.MainGameAppName -and -not $j.bIsIncompleteInstall) { Add-Found $j.DisplayName "com.epicgames.launcher://apps/$($j.AppName)?action=launch&silent=true" }
   }
   foreach ($k in Get-ChildItem 'HKLM:\SOFTWARE\WOW6432Node\GOG.com\Games' -ErrorAction SilentlyContinue) {
     $v = Get-ItemProperty $k.PSPath; Add-Found $v.gameName $v.exe
@@ -556,8 +558,14 @@ function Import-Stores {
     $v = Get-ItemProperty $k.PSPath
     if ($v.InstallDir) { Add-Found (Split-Path $v.InstallDir.TrimEnd('/', '\') -Leaf) "uplay://launch/$($k.PSChildName)/0" }
   }
-  Save-Games; Sort-Games; Show-Games
-  [System.Windows.MessageBox]::Show("Jogos novos: $($games.Count - $before)", 'GDV') | Out-Null
+  $new = @($games.ToArray() | Where-Object { $old -notcontains $_ })
+  if ($new.Count) {
+    Save-Games; Sort-Games; Show-Games; Show-Tabs
+    $names = ($new | Select-Object -First 3 | ForEach-Object { $_.name }) -join ', '
+    $text = if ($new.Count -eq 1) { "$names foi adicionado" } else { "$($new.Count) jogos adicionados: $names" }
+    Write-Log $text
+    Show-Toast $text
+  } elseif (-not $Silent) { [System.Windows.MessageBox]::Show('Nenhum jogo novo encontrado.', 'GDV') | Out-Null }
 }
 function Get-Art {
   if (-not (Test-Online)) { [System.Windows.MessageBox]::Show('Sem internet.', 'GDV') | Out-Null; return }
@@ -605,7 +613,7 @@ function Show-Settings {
   $launch = New-Combo @('Esconder','Minimizar','Manter aberta') $cfg.onLaunch
   $conf = New-Check 'Confirmar antes de fechar um jogo' $cfg.confirmClose
   New-Title 'Biblioteca'
-  $imp = New-Check 'Importar jogos novos da Steam ao iniciar' $cfg.autoImport
+  $imp = New-Check 'Adicionar jogos novos automaticamente' $cfg.autoImport
   $sort = New-Combo @('Nome','Jogados recentemente') $cfg.sort
   $snd = New-Check 'Sons do GDV ligados' $cfg.sounds
   New-Title 'Aparência e desempenho (tamanho dos blocos)'
@@ -779,6 +787,8 @@ function Import-Steam {
       $id = [regex]::Match($txt, '"appid"\s+"(\d+)"').Groups[1].Value
       $name = [regex]::Match($txt, '"name"\s+"(.+?)"').Groups[1].Value
       $url = "steam://rungameid/$id"
+      $state = [regex]::Match($txt, '"StateFlags"\s+"(\d+)"').Groups[1].Value
+      if (($state -and -not ([int]$state -band 4)) -or @($cfg.ignored) -contains $url) { continue }
       if (-not $id -or $name -match 'Redistributable|Proton|Steam Linux|SteamVR' -or ($games | Where-Object { $_.path -eq $url })) { continue }
       $cache = Join-Path $root 'appcache\librarycache'
       $cover = Join-Path $cache "${id}_library_600x900.jpg"
@@ -788,7 +798,6 @@ function Import-Steam {
       [void]$games.Add([pscustomobject]@{ name = $name; path = $url; cover = "$cover" })
     }
   }
-  Save-Games; Show-Games
 }
 
 $ui.Play.Add_Click({ Start-Game })
@@ -842,6 +851,7 @@ $ui.Ren.Add_Click({
 })
 $ui.Del.Add_Click({
   if ($games.Count -and (Test-Pin) -and [System.Windows.MessageBox]::Show("Remover $($games[$script:i].name) da biblioteca? O jogo continua instalado.", 'Remover', 'YesNo') -eq 'Yes') {
+    $cfg.ignored = @(@($cfg.ignored) + $games[$script:i].path); $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8
     $games.RemoveAt($script:i); Save-Games; Show-Games
   }
 })
@@ -887,7 +897,7 @@ function Show-Toast($text) {
   $t.ShowActivated = $false; $t.ShowInTaskbar = $false; $t.Width = 340; $t.Height = 80
   $area = [Windows.SystemParameters]::WorkArea; $t.Left = $area.Right - 360; $t.Top = $area.Bottom - 100
   $b = New-Object Windows.Controls.Border; $b.Background = '#F2141B33'; $b.BorderBrush = '#00C8FF'; $b.BorderThickness = 1; $b.CornerRadius = 16; $b.Padding = 16
-  $l = New-Object Windows.Controls.TextBlock; $l.Text = "🎮  $text"; $l.Foreground = 'White'; $l.FontSize = 17; $l.VerticalAlignment = 'Center'
+  $l = New-Object Windows.Controls.TextBlock; $l.Text = "🎮  $text"; $l.TextWrapping = 'Wrap'; $l.Foreground = 'White'; $l.FontSize = 17; $l.VerticalAlignment = 'Center'
   $b.Child = $l; $t.Content = $b; $t.Show()
   Start-Anim $b ([Windows.UIElement]::OpacityProperty) 0 1 250
   $end = New-Object Windows.Threading.DispatcherTimer; $end.Interval = [TimeSpan]::FromSeconds(3); $end.Tag = $t
@@ -1013,6 +1023,14 @@ $watch = New-Object Windows.Threading.DispatcherTimer
 $watch.Interval = [TimeSpan]::FromSeconds(3)
 $watch.Add_Tick({ Watch-Game })
 $watch.Start()
+$scan = New-Object Windows.Threading.DispatcherTimer
+$scan.Interval = [TimeSpan]::FromSeconds(8)
+$scan.Add_Tick({
+  if (($script:dialog -and $script:dialog.IsVisible) -or ($script:menu -and $script:menu.IsOpen)) { return }
+  $scan.Interval = [TimeSpan]::FromSeconds(45)
+  if ($cfg.autoImport) { try { Import-Stores -Silent } catch { Write-Log "Busca de jogos: $_" } }
+})
+$scan.Start()
 
 function Show-Quick {
   $w = New-Object Windows.Window
@@ -1063,7 +1081,7 @@ $tray.Add_DoubleClick({ Show-Window })
 $win.Add_Closed({ $tray.Dispose(); $show.Dispose(); [Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown() })
 
 if ($cfg.pinStart -and -not (Test-Pin)) { $tray.Dispose(); return }
-if ($firstRun -or $cfg.autoImport) { Import-Steam }
+if ($firstRun) { Import-Steam; Save-Games }
 Set-WindowMode
 Sort-Games
 Show-Games
