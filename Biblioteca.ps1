@@ -60,6 +60,7 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
     <Button x:Name="Min" Visibility="Collapsed" Content="—" Margin="0,0,4,0" FontSize="14"/><Button x:Name="CloseBtn" Visibility="Collapsed" Content="✕" Background="#FF2A6D" Foreground="White" Margin="0" FontSize="14"/>
    </StackPanel>
    <TextBlock x:Name="Clock" FontSize="26" FontWeight="Light" HorizontalAlignment="Right"/>
+   <TextBlock x:Name="Nick" Cursor="Hand" ToolTip="Clique para mudar o nome" Foreground="#FCEE0A" FontSize="22" Margin="0,58,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent"/>
    <StackPanel x:Name="Tabs" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="300,6,0,0"/>
    <ScrollViewer x:Name="Scroll" Grid.Row="1" Margin="0,16,0,0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
     <WrapPanel x:Name="Row" Orientation="Horizontal" Margin="0,0,1800,0"/>
@@ -393,7 +394,7 @@ function Show-Preview($t) {
     $options.UserDataFolder = Join-Path $dir 'web'; $options.AdditionalBrowserArguments = '--autoplay-policy=no-user-gesture-required'
     $view.CreationProperties = $options
     $wrap = New-Object System.Windows.Forms.Integration.WindowsFormsHost; $wrap.Child = $view; $w.Content = $wrap
-    $area = [Windows.SystemParameters]::WorkArea
+    $area = if ($win.WindowState -eq 'Maximized') { Get-Area } else { New-Object Windows.Rect($win.Left, $win.Top, $win.ActualWidth, $win.ActualHeight) }
     $lado = $cfg.view -in 'Lista', 'Grade'
     $w.WindowStartupLocation = 'Manual'
     $w.Left = $area.Left + $area.Width * $(if ($lado) { 0.05 } else { 0.6 })
@@ -567,7 +568,7 @@ function Play-Riff($volume) {
 }
 function Show-Splash {
   $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
-  $w.WindowStyle = 'None'; $w.WindowState = 'Maximized'; $w.Background = '#07070D'; $w.Topmost = $true; $w.FontFamily = $win.FontFamily
+  $w.WindowStyle = 'None'; Set-OnScreen $w; $w.Background = '#07070D'; $w.Topmost = $true; $w.FontFamily = $win.FontFamily
   $p = New-Object Windows.Controls.StackPanel; $p.VerticalAlignment = 'Center'; $p.HorizontalAlignment = 'Center'; $w.Content = $p
   $logo = New-Object Windows.Controls.Image; $logo.Source = $big; $logo.Width = 220; $logo.Height = 220; $logo.RenderTransformOrigin = '0.5,0.5'
   $text = New-Object Windows.Controls.TextBlock; $text.Text = 'G D V'; $text.FontSize = 96; $text.Foreground = '#E6C877'; $text.HorizontalAlignment = 'Center'
@@ -638,7 +639,7 @@ function Get-GameProcs {
 function Show-Window { $win.Show(); Set-WindowMode; $win.Topmost = $true; [void]$win.Activate(); $win.Topmost = $false }
 
 $cfgFile = Join-Path $dir 'config.json'
-$cfg = @{ videoVol = 40; videoMuted = $false; folders = @(); video = $true; ignored = @(); volStart = 70; volNav = 60; res = 'Automática'; splash = $true; layout = 'Tela cheia'; scale = 100; details = $true; intro = $true; pinHash = ''; pinStart = $false; kQuick = 'F1'; pQuick = 16384; size = 'Médio'; anim = $true; performance = $false; notify = $true; sgdbKey = ''; sounds = $true; pMenu = 32768; repo = ''; kLeft = 'Left'; kRight = 'Right'; kPlay = 'Return'; kHide = 'Escape'; kMenu = 'O'; kBack = 'B'; pLeft = 4; pRight = 8; pPlay = 4096; pHide = 8192; pBack = 48; fullscreen = $true; onLaunch = 'Esconder'; escHides = $true; confirmClose = $true; controller = $true; autoImport = $true; sort = 'Nome' }
+$cfg = @{ nick = ''; videoVol = 40; videoMuted = $false; folders = @(); video = $true; ignored = @(); volStart = 70; volNav = 60; res = 'Automática'; splash = $true; layout = 'Tela cheia'; scale = 100; details = $true; intro = $true; pinHash = ''; pinStart = $false; kQuick = 'F1'; pQuick = 16384; size = 'Médio'; anim = $true; performance = $false; notify = $true; sgdbKey = ''; sounds = $true; pMenu = 32768; repo = ''; kLeft = 'Left'; kRight = 'Right'; kPlay = 'Return'; kHide = 'Escape'; kMenu = 'O'; kBack = 'B'; pLeft = 4; pRight = 8; pPlay = 4096; pHide = 8192; pBack = 48; fullscreen = $true; onLaunch = 'Esconder'; escHides = $true; confirmClose = $true; controller = $true; autoImport = $true; sort = 'Nome' }
 if (Test-Path $cfgFile) { (Get-Content $cfgFile -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $cfg[$_.Name] = $_.Value } }
 if (-not $cfg.v17) { $cfg.onLaunch = 'Minimizar'; $cfg.v17 = $true }
 if (-not $cfg.v21) { $cfg.autoImport = $true; $cfg.v21 = $true }
@@ -661,6 +662,26 @@ function Get-Area {
   $h = (New-Object Windows.Interop.WindowInteropHelper $win).Handle
   $r = [System.Windows.Forms.Screen]::FromHandle($h).WorkingArea
   New-Object Windows.Rect(($r.X / $dpi), ($r.Y / $dpi), ($r.Width / $dpi), ($r.Height / $dpi))
+}
+function Set-OnScreen($w) {
+  $a = Get-Area
+  $w.WindowStartupLocation = 'Manual'; $w.WindowState = 'Normal'
+  $w.Left = $a.X; $w.Top = $a.Y; $w.Width = $a.Width; $w.Height = $a.Height
+}
+function Update-Nick { $win.FindName('Nick').Text = if ($cfg.nick) { "Olá, $($cfg.nick)" } else { 'Definir seu nome' } }
+function Set-Nick {
+  Close-Preview
+  $w = New-Object Windows.Window
+  $w.Title = 'Seu nome ou nick'; $w.Width = 420; $w.SizeToContent = 'Height'; $w.ResizeMode = 'NoResize'; $w.Owner = $win; $w.WindowStartupLocation = 'CenterOwner'; $w.Background = '#0B0B12'; $w.FontFamily = $win.FontFamily
+  $p = New-Object Windows.Controls.StackPanel; $p.Margin = 22; $w.Content = $p
+  $label = New-Object Windows.Controls.TextBlock; $label.Text = 'Como quer ser chamado?'; $label.Foreground = 'White'; $label.FontSize = 22; [void]$p.Children.Add($label)
+  $nameBox = New-Object Windows.Controls.TextBox; $nameBox.Text = $cfg.nick; $nameBox.MaxLength = 24; $nameBox.FontSize = 20; $nameBox.Padding = 6; $nameBox.Margin = '0,12'; $nameBox.Foreground = 'Black'; [void]$p.Children.Add($nameBox)
+  $ok = New-Object Windows.Controls.Button; $ok.Style = $win.FindResource([Windows.Controls.Button]); $ok.Focusable = $true; $ok.Content = 'Salvar'; $ok.IsDefault = $true
+  $ok.Add_Click({ $w.DialogResult = $true }); [void]$p.Children.Add($ok)
+  $w.Add_PreviewKeyDown({ param($s, $e) if ("$($e.Key)" -eq 'Escape') { $s.Close() } })
+  $w.Add_ContentRendered({ [void]$nameBox.Focus(); $nameBox.SelectAll() })
+  $script:dialog = $w
+  if ($w.ShowDialog()) { $cfg.nick = $nameBox.Text.Trim(); $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8; Update-Nick }
 }
 function Update-Fit {
   if ($cfg.layout -in 'Barra inferior', 'Canto' -or $win.ActualWidth -lt 100) { return }
@@ -722,7 +743,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $win.FindName('MenuBtn'); $menu.IsOpen = $true
 }
 
-$version = '3.8'
+$version = '3.9'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -916,6 +937,8 @@ function Show-Settings {
       Import-Stores -Silent
     }
   }); [void]$p.Children.Add($addDir)
+  New-Title 'Seu nome ou nick'
+  $nickBox = New-Object Windows.Controls.TextBox; $nickBox.Text = $cfg.nick; $nickBox.MaxLength = 24; $nickBox.Padding = 4; $nickBox.Foreground = 'Black'; [void]$p.Children.Add($nickBox)
   New-Title 'Abrir na Steam'
   $links = New-Object Windows.Controls.WrapPanel; [void]$p.Children.Add($links)
   $pages = [ordered]@{ 'Configurações'='steam://settings'; 'Downloads'='steam://open/downloads'; 'Amigos'='steam://open/friends'; 'Loja'='steam://store'; 'Biblioteca'='steam://open/games' }
@@ -926,7 +949,7 @@ function Show-Settings {
   New-Title "Atualizações e suporte (versão $version)"
   $hint = New-Object Windows.Controls.TextBlock; $hint.Text = 'Repositório no GitHub (usuario/nome)'; [void]$p.Children.Add($hint)
   $repoBox = New-Object Windows.Controls.TextBox; $repoBox.Text = $cfg.repo; $repoBox.Padding = 4; [void]$p.Children.Add($repoBox)
-  foreach ($item in @(@('Verificar atualizações', { $cfg.repo = $repoBox.Text; $w.Close(); $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8; Test-Update -Manual }), @('Copiar relatório de erros', { Copy-Report }))) {
+  foreach ($item in @(@('Verificar atualizações', { $cfg.repo = $repoBox.Text; $cfg.nick = $nickBox.Text.Trim(); $w.Close(); $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8; Test-Update -Manual }), @('Copiar relatório de erros', { Copy-Report }))) {
     $x = New-Object Windows.Controls.Button; $x.Style = $win.FindResource([Windows.Controls.Button]); $x.Focusable = $true; $x.Content = $item[0]; $x.Margin = '0,8,0,0'; $x.Add_Click($item[1]); [void]$p.Children.Add($x)
   }
   $ok = New-Object Windows.Controls.Button; $ok.Style = $win.FindResource([Windows.Controls.Button]); $ok.Content = 'Salvar'; $ok.Margin = '0,16,0,0'; $ok.Padding = '0,8'; $ok.IsDefault = $true; $ok.Focusable = $true
@@ -940,7 +963,7 @@ function Show-Settings {
   $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8
   if ($boot.IsChecked) { Set-ItemProperty $runKey GDV ('"' + [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName + '"') }
   else { Remove-ItemProperty $runKey GDV -ErrorAction SilentlyContinue }
-  Set-WindowMode; Sort-Games; Show-Games; Show-Tabs; Start-Motion
+  Update-Nick; Set-WindowMode; Sort-Games; Show-Games; Show-Tabs; Start-Motion
 }
 
 function Invoke-Launch {
@@ -972,7 +995,7 @@ function Stop-Game {
 
 function New-Overlay($g) {
   $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
-  $w.WindowStyle = 'None'; $w.WindowState = 'Maximized'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.FontFamily = $win.FontFamily; $w.Background = $win.Background
+  $w.WindowStyle = 'None'; Set-OnScreen $w; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.FontFamily = $win.FontFamily; $w.Background = $win.Background
   $grid = New-Object Windows.Controls.Grid; $w.Content = $grid
   $bg = New-Object Windows.Controls.Image; $bg.Source = $ui.Bg.Source; $bg.Stretch = 'UniformToFill'; $bg.Opacity = 0.45; [void]$grid.Children.Add($bg)
   $p = New-Object Windows.Controls.StackPanel; $p.VerticalAlignment = 'Center'; $p.HorizontalAlignment = 'Center'; [void]$grid.Children.Add($p)
@@ -988,7 +1011,7 @@ function New-Image($source, $width, $height) {
 function Show-Details($g) {
   Stop-Video; $videoTimer.Stop()
   $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
-  $w.WindowStyle = 'None'; $w.WindowState = 'Maximized'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.Background = $win.Background; $w.FontFamily = $win.FontFamily; $w.Foreground = 'White'
+  $w.WindowStyle = 'None'; Set-OnScreen $w; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.Background = $win.Background; $w.FontFamily = $win.FontFamily; $w.Foreground = 'White'
   $box = New-Object Windows.Controls.Viewbox; $w.Content = $box
   $canvas = New-Object Windows.Controls.Grid; $canvas.Width = 1920; $canvas.Height = 1080; $box.Child = $canvas
   $bg = New-Image $ui.Bg.Source 1920 1080; $bg.Stretch = 'UniformToFill'; $bg.Opacity = 0.25; [void]$canvas.Children.Add($bg)
@@ -1091,7 +1114,7 @@ $start;
 function Show-Page($g) {
   Stop-Video; $videoTimer.Stop()
   $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
-  $w.WindowStyle = 'None'; $w.WindowState = 'Maximized'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.Background = '#07070D'; $w.FontFamily = $win.FontFamily
+  $w.WindowStyle = 'None'; Set-OnScreen $w; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.Background = '#07070D'; $w.FontFamily = $win.FontFamily
   $grid = New-Object Windows.Controls.Grid; $w.Content = $grid
   foreach ($height in '*', 'Auto') { $r = New-Object Windows.Controls.RowDefinition; $r.Height = $height; $grid.RowDefinitions.Add($r) }
   $view = New-Object Microsoft.Web.WebView2.WinForms.WebView2
@@ -1330,7 +1353,7 @@ function Show-Toast($text) {
   $t = New-Object Windows.Window
   $t.WindowStyle = 'None'; $t.AllowsTransparency = $true; $t.Background = 'Transparent'; $t.Topmost = $true
   $t.ShowActivated = $false; $t.ShowInTaskbar = $false; $t.Width = 340; $t.Height = 80
-  $area = [Windows.SystemParameters]::WorkArea; $t.Left = $area.Right - 360; $t.Top = $area.Bottom - 100
+  $area = Get-Area; $t.Left = $area.Right - 360; $t.Top = $area.Bottom - 100
   $b = New-Object Windows.Controls.Border; $b.Background = '#F2141B33'; $b.BorderBrush = '#00C8FF'; $b.BorderThickness = 1; $b.CornerRadius = 16; $b.Padding = 16
   $l = New-Object Windows.Controls.TextBlock; $l.Text = "🎮  $text"; $l.TextWrapping = 'Wrap'; $l.Foreground = 'White'; $l.FontSize = 17; $l.VerticalAlignment = 'Center'
   $b.Child = $l; $t.Content = $b; $t.Show()
@@ -1487,7 +1510,7 @@ $win.Add_Drop({ param($s, $e)
 function Show-Quick {
   $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
   $w.WindowStyle = 'None'; $w.ResizeMode = 'NoResize'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.FontFamily = $win.FontFamily; $w.Background = '#0B0B12'
-  $area = [Windows.SystemParameters]::WorkArea; $w.Width = 320; $w.Height = $area.Height; $w.Left = $area.Right - 320; $w.Top = $area.Top
+  $area = Get-Area; $w.Width = 320; $w.Height = $area.Height; $w.Left = $area.Right - 320; $w.Top = $area.Top
   $p = New-Object Windows.Controls.StackPanel; $p.Margin = 20; $w.Content = $p
   $title = New-Object Windows.Controls.TextBlock; $title.Text = 'Menu rápido'; $title.FontSize = 24; $title.Foreground = 'White'; $title.Margin = '0,0,0,16'; [void]$p.Children.Add($title)
   $items = @(
@@ -1542,6 +1565,9 @@ $big = Get-Icon ([pscustomobject]@{ path = $exe })
 $win.Icon = $big; $ui.Brand.Source = $big
 if ($cfg.splash) { Show-Splash }
 $win.Show()
+Update-Nick
+$win.FindName('Nick').Add_MouseLeftButtonUp({ Set-Nick })
+if (-not $cfg.nick) { Set-Nick }
 Start-Entrance
 Start-Anim $win.Content ([Windows.UIElement]::OpacityProperty) 0 1 600
 [Windows.Threading.Dispatcher]::CurrentDispatcher.add_UnhandledException({ param($s, $e) Write-Log $e.Exception; $e.Handled = $true })
