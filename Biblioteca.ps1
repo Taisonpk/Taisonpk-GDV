@@ -57,7 +57,7 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
        </TextBox.Triggers></TextBox></Grid></StackPanel></Border><ComboBox x:Name="Filter" Visibility="Collapsed" Width="150" Margin="10,0,0,0" Foreground="Black"/></StackPanel>
    <TextBlock x:Name="Sys" Visibility="Collapsed" FontSize="13" Opacity="0.6" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,100,0"/>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,56,0,0"><Button x:Name="UpdBtn" Content="⟳ Atualizar" Margin="0,0,12,0" FontSize="14"/><Button x:Name="MenuBtn" Content="☰ Menu" Margin="0,0,12,0" FontSize="14"/>
-    <Button x:Name="Min" Content="—" Margin="0,0,4,0" FontSize="14"/><Button x:Name="CloseBtn" Content="✕" Background="#FF2A6D" Foreground="White" Margin="0" FontSize="14"/>
+    <Button x:Name="Min" Visibility="Collapsed" Content="—" Margin="0,0,4,0" FontSize="14"/><Button x:Name="CloseBtn" Visibility="Collapsed" Content="✕" Background="#FF2A6D" Foreground="White" Margin="0" FontSize="14"/>
    </StackPanel>
    <TextBlock x:Name="Clock" FontSize="26" FontWeight="Light" HorizontalAlignment="Right"/>
    <StackPanel x:Name="Tabs" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="300,6,0,0"/>
@@ -386,7 +386,7 @@ function Show-Preview($t) {
     $nome = [Net.WebUtility]::HtmlEncode($g.name)
     $file = Join-Path $dir 'previa.html'
     Set-Content $file -Encoding UTF8 -Value "<!doctype html><meta charset=utf-8><body style='margin:0;background:#0b0f1a;color:white;font:bold 16px sans-serif;overflow:hidden'><div style='padding:10px'>$nome</div><video id=v autoplay muted loop playsinline style='width:100%'></video><script src='https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js'></script><script>const v=document.getElementById('v'),u='$($movie.hls_h264)';if(window.Hls&&Hls.isSupported()){const h=new Hls();h.loadSource(u);h.attachMedia(v)}else v.src=u</script>"
-    $w = New-Object Windows.Window
+    $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
     $w.WindowStyle = 'None'; $w.ResizeMode = 'NoResize'; $w.ShowInTaskbar = $false; $w.ShowActivated = $false; $w.Owner = $win; $w.Width = 440; $w.Height = 290; $w.Background = '#0B0F1A'
     $view = New-Object Microsoft.Web.WebView2.WinForms.WebView2
     $options = New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
@@ -566,7 +566,7 @@ function Play-Riff($volume) {
   } catch { Write-Log "Som: $_" }
 }
 function Show-Splash {
-  $w = New-Object Windows.Window
+  $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
   $w.WindowStyle = 'None'; $w.WindowState = 'Maximized'; $w.Background = '#07070D'; $w.Topmost = $true; $w.FontFamily = $win.FontFamily
   $p = New-Object Windows.Controls.StackPanel; $p.VerticalAlignment = 'Center'; $p.HorizontalAlignment = 'Center'; $w.Content = $p
   $logo = New-Object Windows.Controls.Image; $logo.Source = $big; $logo.Width = 220; $logo.Height = 220; $logo.RenderTransformOrigin = '0.5,0.5'
@@ -722,7 +722,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $win.FindName('MenuBtn'); $menu.IsOpen = $true
 }
 
-$version = '3.7'
+$version = '3.8'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -856,7 +856,7 @@ function Get-Art {
 
 function Show-Settings {
   if (-not (Test-Pin)) { return }
-  $w = New-Object Windows.Window
+  $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
   $w.Title = 'Configurações'; $w.Width = 460; $w.SizeToContent = 'Height'; $w.MaxHeight = (Get-Area).Height - 40; $w.Owner = $win; $w.FontFamily = $win.FontFamily; $w.WindowStartupLocation = 'CenterOwner'; $w.Add_PreviewKeyDown({ param($s, $e) if ("$($e.Key)" -eq 'Escape') { $s.Close() } }); $w.Background = '#0B0B12'; $w.Foreground = 'White'; $w.FontSize = 14; $w.ResizeMode = 'NoResize'
   $p = New-Object Windows.Controls.StackPanel; $p.Margin = 20; $sv = New-Object Windows.Controls.ScrollViewer; $sv.VerticalScrollBarVisibility = 'Auto'; $sv.Content = $p; $w.Content = $sv
   function New-Title($t) { $l = New-Object Windows.Controls.TextBlock; $l.Text = $t; $l.FontSize = 16; $l.FontWeight = 'SemiBold'; $l.Margin = '0,14,0,6'; [void]$p.Children.Add($l) }
@@ -971,7 +971,7 @@ function Stop-Game {
 }
 
 function New-Overlay($g) {
-  $w = New-Object Windows.Window
+  $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
   $w.WindowStyle = 'None'; $w.WindowState = 'Maximized'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.FontFamily = $win.FontFamily; $w.Background = $win.Background
   $grid = New-Object Windows.Controls.Grid; $w.Content = $grid
   $bg = New-Object Windows.Controls.Image; $bg.Source = $ui.Bg.Source; $bg.Stretch = 'UniformToFill'; $bg.Opacity = 0.45; [void]$grid.Children.Add($bg)
@@ -987,7 +987,7 @@ function New-Image($source, $width, $height) {
 }
 function Show-Details($g) {
   Stop-Video; $videoTimer.Stop()
-  $w = New-Object Windows.Window
+  $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
   $w.WindowStyle = 'None'; $w.WindowState = 'Maximized'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.Background = $win.Background; $w.FontFamily = $win.FontFamily; $w.Foreground = 'White'
   $box = New-Object Windows.Controls.Viewbox; $w.Content = $box
   $canvas = New-Object Windows.Controls.Grid; $canvas.Width = 1920; $canvas.Height = 1080; $box.Child = $canvas
@@ -1017,7 +1017,7 @@ function Show-Details($g) {
   $script:detailPaused = $false
   foreach ($label in $labels) {
     $x = New-Object Windows.Controls.Button; $x.Style = $win.FindResource([Windows.Controls.Button]); $x.Focusable = $true; $x.Content = $label; $x.FontSize = 22; $x.Margin = 6; $x.MinWidth = 130
-    if ($label -eq 'Jogar') { $x.MinWidth = 390; $x.Background = '#FCEE0A' }
+    if ($label -eq 'Jogar') { $x.MinWidth = 390; $x.Background = '#FCEE0A'; $x.Foreground = 'Black' }
     $x.Add_Click({ param($s, $e)
       if ($s.Content -in 'Pausar', 'Continuar') { $script:detailPaused = -not $script:detailPaused; if ($script:detailPaused) { $video.Pause(); $s.Content = 'Continuar' } else { $video.Play(); $s.Content = 'Pausar' } }
       elseif ($s.Content -eq 'Som') { $video.IsMuted = -not $video.IsMuted }
@@ -1090,7 +1090,7 @@ $start;
 }
 function Show-Page($g) {
   Stop-Video; $videoTimer.Stop()
-  $w = New-Object Windows.Window
+  $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
   $w.WindowStyle = 'None'; $w.WindowState = 'Maximized'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.Background = '#07070D'; $w.FontFamily = $win.FontFamily
   $grid = New-Object Windows.Controls.Grid; $w.Content = $grid
   foreach ($height in '*', 'Auto') { $r = New-Object Windows.Controls.RowDefinition; $r.Height = $height; $grid.RowDefinitions.Add($r) }
@@ -1103,7 +1103,7 @@ function Show-Page($g) {
   [Windows.Controls.Grid]::SetRow($row, 1); [void]$grid.Children.Add($row)
   foreach ($label in 'Jogar', 'Opções', 'Voltar') {
     $x = New-Object Windows.Controls.Button; $x.Style = $win.FindResource([Windows.Controls.Button]); $x.Focusable = $true; $x.Content = $label; $x.FontSize = 22; $x.MinWidth = 180
-    if ($label -eq 'Jogar') { $x.MinWidth = 320; $x.Background = '#FCEE0A' }
+    if ($label -eq 'Jogar') { $x.MinWidth = 320; $x.Background = '#FCEE0A'; $x.Foreground = 'Black' }
     $x.Add_Click({ param($s, $e) $script:choice = $s.Content; $w.Close() }); [void]$row.Children.Add($x)
   }
   $view.Source = [Uri](New-GamePage $g)
@@ -1250,7 +1250,7 @@ $ui.Opts.Add_Click({ Show-GameMenu })
 $ui.Config.Add_Click({ Show-Settings })
 function Exit-App { $script:quit = $true; $win.Close() }
 function Show-CloseChoice {
-  $w = New-Object Windows.Window
+  $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
   $w.WindowStyle = 'None'; $w.ResizeMode = 'NoResize'; $w.SizeToContent = 'WidthAndHeight'; $w.Background = '#0B0B12'; $w.BorderBrush = '#00F0FF'; $w.BorderThickness = 2
   $w.WindowStartupLocation = 'CenterScreen'; $w.Topmost = $true; $w.FontFamily = $win.FontFamily
   $p = New-Object Windows.Controls.StackPanel; $p.Margin = 28; $w.Content = $p
@@ -1410,7 +1410,7 @@ function Set-Bind($value) {
 }
 
 function Show-Binds {
-  $w = New-Object Windows.Window
+  $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
   $w.Title = 'Controles'; $w.Width = 440; $w.SizeToContent = 'Height'; $w.Owner = $win; $w.FontFamily = $win.FontFamily; $w.WindowStartupLocation = 'CenterOwner'; $w.Background = '#0B0B12'; $w.ResizeMode = 'NoResize'
   $p = New-Object Windows.Controls.StackPanel; $p.Margin = 20; $w.Content = $p
   $script:bindButtons = @()
@@ -1485,7 +1485,7 @@ $win.Add_Drop({ param($s, $e)
 })
 
 function Show-Quick {
-  $w = New-Object Windows.Window
+  $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
   $w.WindowStyle = 'None'; $w.ResizeMode = 'NoResize'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.FontFamily = $win.FontFamily; $w.Background = '#0B0B12'
   $area = [Windows.SystemParameters]::WorkArea; $w.Width = 320; $w.Height = $area.Height; $w.Left = $area.Right - 320; $w.Top = $area.Top
   $p = New-Object Windows.Controls.StackPanel; $p.Margin = 20; $w.Content = $p
