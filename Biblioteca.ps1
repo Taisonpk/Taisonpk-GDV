@@ -573,6 +573,7 @@ $cfg = @{ videoVol = 40; videoMuted = $false; folders = @(); video = $true; igno
 if (Test-Path $cfgFile) { (Get-Content $cfgFile -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $cfg[$_.Name] = $_.Value } }
 if (-not $cfg.v17) { $cfg.onLaunch = 'Minimizar'; $cfg.v17 = $true }
 if (-not $cfg.v21) { $cfg.autoImport = $true; $cfg.v21 = $true }
+if (-not $cfg.v30) { $cfg.video = $false; $cfg.details = $true; $cfg.v30 = $true; Remove-Item (Join-Path $dir 'video*.mp4') -ErrorAction SilentlyContinue }
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
 function Set-Field($g, $name, $value) { $g | Add-Member -NotePropertyName $name -NotePropertyValue $value -Force; Save-Games }
@@ -652,7 +653,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $ui.Opts; $menu.IsOpen = $true
 }
 
-$version = '2.9'
+$version = '3.0'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -830,7 +831,7 @@ function Show-Settings {
   $test.Add_Click({ Play-Riff $volStart.Value }); [void]$p.Children.Add($test)
   New-Title 'Resolução do GDV (não muda a do monitor)'
   $res = New-Combo @('Automática','1024x576','1280x720','1366x768','1600x900','1920x1080','2560x1440') $cfg.res
-  $vid = New-Check 'Vídeo do jogo selecionado' $cfg.video
+  $vid = New-Check 'Prévia na tela principal (baixa os vídeos)' $cfg.video
   $splash = New-Check 'Abertura animada com guitarra' $cfg.splash
   $note = New-Check 'Avisar quando houver atualização' $cfg.notify
   New-Title 'Chave do SteamGridDB (capas automáticas)'
@@ -962,6 +963,88 @@ function Show-Details($g) {
   if ($script:choice -ne 'Jogar') { $videoTimer.Start() }
   $script:choice
 }
+$script:web = $false
+try {
+  Add-Type -AssemblyName WindowsFormsIntegration
+  Add-Type -Path "$appDir\Microsoft.Web.WebView2.Core.dll"
+  Add-Type -Path "$appDir\Microsoft.Web.WebView2.WinForms.dll"
+  $script:web = $true
+} catch { Write-Log "WebView2: $_" }
+
+function ConvertTo-Text($text) { [Net.WebUtility]::HtmlEncode([Net.WebUtility]::HtmlDecode("$text")) }
+function New-GamePage($g) {
+  $d = $null; $id = Find-AppId $g
+  if ($id -and (Test-Online)) {
+    try {
+      [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+      $d = (Invoke-RestMethod "https://store.steampowered.com/api/appdetails?appids=$id&l=brazilian" -TimeoutSec 6)."$id".data
+    } catch { Write-Log "Página de $($g.name): $_" }
+  }
+  $hero = Find-Art $g 'hero'; $cover = Find-Art $g 'cover'
+  $heroUrl = if ($hero) { ([Uri]$hero).AbsoluteUri }; $coverUrl = if ($cover) { ([Uri]$cover).AbsoluteUri }
+  $thumbs = ''
+  foreach ($m in @($d.movies)) { if ($m.hls_h264) { $thumbs += "<button onclick=`"video('$($m.hls_h264)')`"><img src='$($m.thumbnail)'><span>▶</span></button>" } }
+  foreach ($p in @($d.screenshots) | Select-Object -First 12) { if ($p.path_full) { $thumbs += "<button onclick=`"picture('$($p.path_full)')`"><img src='$($p.path_thumbnail)'></button>" } }
+  $first = @($d.movies) | Where-Object { $_.hls_h264 } | Select-Object -First 1
+  $start = if ($first) { "video('$($first.hls_h264)')" } else { "picture('$heroUrl')" }
+  $volume = ($cfg.videoVol / 100).ToString([Globalization.CultureInfo]::InvariantCulture)
+  $muted = if ($cfg.videoMuted -or -not $cfg.sounds) { 'true' } else { 'false' }
+  $hours = "$([Math]::Floor($g.seconds / 3600)) h $([Math]::Floor($g.seconds % 3600 / 60)) min"
+  $html = @"
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>
+body{margin:0;background:#07070d;color:#ddd;font:17px Bahnschrift,Segoe UI,sans-serif}
+main{max-width:1400px;margin:auto;padding:24px;display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);gap:24px}
+h1{grid-column:1/-1;margin:0;color:#fff;border-left:8px solid #ff2a6d;padding-left:14px}
+#stage{aspect-ratio:16/9;background:#000;border:2px solid #00f0ff}#stage>*{width:100%;height:100%;object-fit:contain}
+#list{display:flex;gap:8px;overflow-x:auto;padding:10px 0}button{position:relative;border:0;padding:0;background:none;cursor:pointer}
+button img{height:74px;display:block}button span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:28px}
+aside img{width:100%;max-height:420px;object-fit:contain}dt{color:#00f0ff;margin-top:12px}dd{margin:0}
+</style><main><h1>$(ConvertTo-Text $g.name)</h1><section><div id="stage"></div><div id="list">$thumbs</div></section>
+<aside><img src="$coverUrl" onerror="this.remove()"><p>$(ConvertTo-Text $d.short_description)</p><dl>
+<dt>Plataforma</dt><dd>$(Get-Platform $g)</dd><dt>Tempo jogado</dt><dd>$hours</dd>
+<dt>Desenvolvedor</dt><dd>$(ConvertTo-Text ($d.developers -join ', '))</dd><dt>Gêneros</dt><dd>$(ConvertTo-Text ($d.genres.description -join ', '))</dd></dl></aside></main>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+<script>
+let hls, volume=$volume, muted=$muted;
+const stage=document.getElementById('stage');
+function clear(){ if(hls){hls.destroy();hls=null} stage.textContent='' }
+function picture(url){ clear(); const i=new Image(); i.src=url; stage.append(i) }
+function video(url){ clear(); const v=document.createElement('video'); v.controls=true; v.autoplay=true; v.volume=volume; v.muted=muted;
+ v.onvolumechange=()=>{volume=v.volume; muted=v.muted}; stage.append(v);
+ if(window.Hls&&Hls.isSupported()){hls=new Hls(); hls.loadSource(url); hls.attachMedia(v)} else v.src=url }
+$start;
+</script></html>
+"@
+  $file = Join-Path $dir 'pagina.html'
+  Set-Content $file $html -Encoding UTF8
+  $file
+}
+function Show-Page($g) {
+  Stop-Video; $videoTimer.Stop()
+  $w = New-Object Windows.Window
+  $w.WindowStyle = 'None'; $w.WindowState = 'Maximized'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.Background = '#07070D'; $w.FontFamily = $win.FontFamily
+  $grid = New-Object Windows.Controls.Grid; $w.Content = $grid
+  foreach ($height in '*', 'Auto') { $r = New-Object Windows.Controls.RowDefinition; $r.Height = $height; $grid.RowDefinitions.Add($r) }
+  $view = New-Object Microsoft.Web.WebView2.WinForms.WebView2
+  $options = New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
+  $options.UserDataFolder = Join-Path $dir 'web'; $options.AdditionalBrowserArguments = '--autoplay-policy=no-user-gesture-required'
+  $view.CreationProperties = $options
+  $wrap = New-Object System.Windows.Forms.Integration.WindowsFormsHost; $wrap.Child = $view; [void]$grid.Children.Add($wrap)
+  $row = New-Object Windows.Controls.StackPanel; $row.Orientation = 'Horizontal'; $row.HorizontalAlignment = 'Center'; $row.Margin = 14
+  [Windows.Controls.Grid]::SetRow($row, 1); [void]$grid.Children.Add($row)
+  foreach ($label in 'Jogar', 'Opções', 'Voltar') {
+    $x = New-Object Windows.Controls.Button; $x.Style = $win.FindResource([Windows.Controls.Button]); $x.Focusable = $true; $x.Content = $label; $x.FontSize = 22; $x.MinWidth = 180
+    if ($label -eq 'Jogar') { $x.MinWidth = 320; $x.Background = '#FCEE0A' }
+    $x.Add_Click({ param($s, $e) $script:choice = $s.Content; $w.Close() }); [void]$row.Children.Add($x)
+  }
+  $view.Source = [Uri](New-GamePage $g)
+  $w.Add_PreviewKeyDown({ param($s, $e) if ("$($e.Key)" -eq 'Escape') { $s.Close() } })
+  $w.Add_ContentRendered({ [void]$row.Children[0].Focus() })
+  $script:choice = ''; $script:dialog = $w
+  try { [void]$w.ShowDialog() } finally { $view.Dispose() }
+  if ($script:choice -ne 'Jogar') { $videoTimer.Start() }
+  $script:choice
+}
 function Show-Intro($g) {
   $o = New-Overlay $g; $w = $o.window
   $zoom = New-Object Windows.Media.ScaleTransform(1, 1); $o.title.RenderTransformOrigin = '0.5,0.5'; $o.title.RenderTransform = $zoom
@@ -978,7 +1061,9 @@ function Start-Game {
   try {
     $g = $games[$script:i]
     if ($cfg.details -and $win.IsVisible) {
-      $choice = Show-Details $g
+      $choice = $null
+      if ($script:web) { try { $choice = Show-Page $g } catch { Write-Log "Página: $_"; $script:web = $false } }
+      if ($null -eq $choice) { $choice = Show-Details $g }
       if ($choice -eq 'Opções') { Show-GameMenu; return }
       if ($choice -ne 'Jogar') { return }
     }

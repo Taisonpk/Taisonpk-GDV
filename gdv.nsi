@@ -18,6 +18,9 @@ RequestExecutionLevel user
 Section
   SetOutPath "$INSTDIR"
   File "GDV.exe"
+  File "WebView2Loader.dll"
+  File "Microsoft.Web.WebView2.WinForms.dll"
+  File "Microsoft.Web.WebView2.Core.dll"
   File "ffmpeg.exe"
   File "FFmpeg-LICENCA.txt"
   File "Rajdhani-Bold.ttf"
@@ -32,6 +35,9 @@ Section
 SectionEnd
 Section "Uninstall"
   Delete "$INSTDIR\GDV.exe"
+  Delete "$INSTDIR\WebView2Loader.dll"
+  Delete "$INSTDIR\Microsoft.Web.WebView2.WinForms.dll"
+  Delete "$INSTDIR\Microsoft.Web.WebView2.Core.dll"
   Delete "$INSTDIR\ffmpeg.exe"
   Delete "$INSTDIR\FFmpeg-LICENCA.txt"
   Delete "$INSTDIR\Rajdhani-Bold.ttf"
