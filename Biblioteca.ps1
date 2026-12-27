@@ -26,8 +26,12 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
    <Setter Property="Focusable" Value="False"/><Setter Property="Foreground" Value="Black"/><Setter Property="Background" Value="#F2F2F2"/><Setter Property="FontWeight" Value="Bold"/>
    <Setter Property="Margin" Value="0,0,12,0"/><Setter Property="FontSize" Value="16"/><Setter Property="Cursor" Value="Hand"/><Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-     <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="0" BorderBrush="#00F0FF" BorderThickness="4,0,0,0" Padding="22,10"><ContentPresenter HorizontalAlignment="Center"/></Border>
-     <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.85"/><Setter Property="RenderTransform"><Setter.Value><ScaleTransform ScaleX="1.04" ScaleY="1.04"/></Setter.Value></Setter></Trigger></ControlTemplate.Triggers>
+     <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="#00F0FF" BorderThickness="4,0,0,0" Padding="22,10" RenderTransformOrigin="0.5,0.5"><Border.RenderTransform><ScaleTransform x:Name="sc"/></Border.RenderTransform><ContentPresenter HorizontalAlignment="Center"/></Border>
+     <ControlTemplate.Triggers>
+      <EventTrigger RoutedEvent="MouseEnter"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="sc" Storyboard.TargetProperty="ScaleX" To="1.08" Duration="0:0:0.12"/><DoubleAnimation Storyboard.TargetName="sc" Storyboard.TargetProperty="ScaleY" To="1.08" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></EventTrigger>
+      <EventTrigger RoutedEvent="MouseLeave"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="sc" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.2"/><DoubleAnimation Storyboard.TargetName="sc" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.2"/></Storyboard></BeginStoryboard></EventTrigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#FF2A6D"/><Setter TargetName="b" Property="BorderThickness" Value="10,0,0,0"/></Trigger>
+     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
  <Style x:Key="Menu" TargetType="ContextMenu"><Setter Property="Foreground" Value="White"/><Setter Property="FontSize" Value="15"/>
@@ -42,11 +46,11 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
   <Rectangle x:Name="Shade"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#B3050A1C" Offset="0"/><GradientStop Color="#00050A1C" Offset="0.4"/><GradientStop Color="#F2050A1C" Offset="1"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
   <Grid Margin="64,32">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="290"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Left"><Image x:Name="Brand" Width="46" Height="46"/><TextBlock Text="GDV//" Foreground="#FCEE0A" FontSize="30" FontWeight="Bold" Margin="12,0,32,0" VerticalAlignment="Center"/><TextBlock x:Name="Count" FontSize="16" Opacity="0.6" VerticalAlignment="Center"/></StackPanel>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="Buscar  " Opacity="0.7" VerticalAlignment="Center"/><TextBox x:Name="Search" Width="220" Padding="6,3"/><ComboBox x:Name="Filter" Width="150" Margin="10,0,0,0" Foreground="Black"/></StackPanel>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top"><Image x:Name="Brand" Width="46" Height="46"/><TextBlock Text="GDV//" Foreground="#FCEE0A" FontSize="30" FontWeight="Bold" Margin="12,0,32,0" VerticalAlignment="Center"/><TextBlock x:Name="Count" FontSize="16" Opacity="0.6" VerticalAlignment="Center"/></StackPanel>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top"><TextBlock Text="Buscar  " Opacity="0.7" VerticalAlignment="Center"/><TextBox x:Name="Search" Width="220" Padding="6,3"/><ComboBox x:Name="Filter" Width="150" Margin="10,0,0,0" Foreground="Black"/></StackPanel>
    <TextBlock x:Name="Sys" FontSize="13" Opacity="0.6" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,100,0"/>
    <TextBlock x:Name="Clock" FontSize="26" FontWeight="Light" HorizontalAlignment="Right"/>
-   <StackPanel x:Name="Tabs" Orientation="Horizontal" Margin="0,62,0,0"/>
+   <StackPanel x:Name="Tabs" Orientation="Horizontal" Margin="0,72,0,0"/>
    <ScrollViewer x:Name="Scroll" Grid.Row="1" Margin="0,16,0,0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
     <StackPanel x:Name="Row" Orientation="Horizontal" Margin="0,0,1800,0"/>
    </ScrollViewer>
@@ -72,13 +76,14 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
     <Button x:Name="AddBtn" Content="Adicionar jogo"/><Button x:Name="Steam" Content="Importar jogos"/><Button x:Name="Config" Content="Configurações"/><Button x:Name="Binds" Content="Controles"/><Button x:Name="Update" Content="Atualizar GDV" Background="#00F0FF" Visibility="Collapsed"/><Button x:Name="Quick" Content="Menu rápido"/><Button x:Name="Quit" Content="Sair"/>
    </StackPanel>
   </Grid>
-  <Rectangle x:Name="Scan" Height="2" Fill="#00F0FF" Opacity="0.3" VerticalAlignment="Top" IsHitTestVisible="False"/>
  </Grid>
 </Window>
 '@
 $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
+$appDir = Split-Path ([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName)
+if (Test-Path "$appDir\Rajdhani-Bold.ttf") { $win.FontFamily = New-Object Windows.Media.FontFamily((New-Object Uri("$appDir\")), './#Rajdhani') }
 $ui = @{}
-foreach ($n in 'Update','Quick','NameBar','Tabs','Scan','Search','Filter','Sys','Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
+foreach ($n in 'Update','Quick','NameBar','Tabs','Search','Filter','Sys','Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
 
 Add-Type -AssemblyName System.Drawing
 $steamRoot = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
@@ -102,7 +107,7 @@ function Find-Art($g, $kind) {
   if (-not $steamRoot -or $g.path -notmatch '^steam://rungameid/(\d+)') { return $null }
   $id = $Matches[1]; $key = "$id $kind"
   if (-not $script:art.ContainsKey($key)) {
-    $file = @{ cover = 'library_600x900.jpg'; logo = 'logo.png'; hero = 'library_hero.jpg' }[$kind]
+    $file = @{ cover = 'library_600x900.jpg'; logo = 'logo.png'; capsule = 'library_capsule.jpg'; hero = 'library_hero.jpg' }[$kind]
     $cache = Join-Path $steamRoot 'appcache\librarycache'
     $f = Join-Path $cache "${id}_$file"
     if (-not (Test-Path $f)) {
@@ -235,7 +240,7 @@ function Show-Games {
     if (-not $t) {
       $t = New-Object Windows.Controls.Border
       $t.Margin = '0,0,14,0'; $t.CornerRadius = 0; $t.VerticalAlignment = 'Top'; $t.Cursor = 'Hand'; $t.BorderThickness = 3; $t.ToolTip = $g.name
-      $img = Get-Img (Find-Art $g 'cover') 360; $small = Get-Icon $g
+      $img = Get-Img (Find-Art $g 'cover') 360; if (-not $img) { $img = Get-Img (Find-Art $g 'capsule') 360 }; if (-not $img) { $img = Get-Img (Find-Art $g 'hero') 600 }; $small = Get-Icon $g
       $c = $null
       if ($img) {
         $brush = New-Object Windows.Media.ImageBrush $img; $brush.Stretch = 'UniformToFill'; $t.Background = $brush
@@ -257,6 +262,12 @@ function Show-Games {
     $t.BorderBrush = if ($sel) { '#00F0FF' } else { 'Transparent' }
     $t.Visibility = if (Test-Match $g) { 'Visible' } else { 'Collapsed' }
     if ((Test-Match $g) -and $k -lt $script:i) { $before++ }
+    if ($sel -and $cfg.anim) {
+      $glow = New-Object Windows.Media.SolidColorBrush([Windows.Media.ColorConverter]::ConvertFromString('#00F0FF'))
+      $ca = New-Object Windows.Media.Animation.ColorAnimation([Windows.Media.ColorConverter]::ConvertFromString('#FF2A6D'), [Windows.Duration][TimeSpan]::FromSeconds(0.9))
+      $ca.AutoReverse = $true; $ca.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
+      $glow.BeginAnimation([Windows.Media.SolidColorBrush]::ColorProperty, $ca); $t.BorderBrush = $glow
+    }
     [void]$ui.Row.Children.Add($t)
     if ($sel -and $cfg.anim) {
       Start-Anim $t ([Windows.FrameworkElement]::WidthProperty) $base $big 120
@@ -272,6 +283,7 @@ function Show-Games {
     $ui.Scroll.ScrollToHorizontalOffset([Math]::Max(0, ($before - 1) * ($base + 14)))
   } else { $ui.Name.Text = 'Adicione seu primeiro jogo' }
   $ui.Logo.Source = $logo
+  if ($cfg.anim) { Start-Slide $ui.Logo 0 30 300 0; Start-Slide $ui.Badge -40 0 300 80 }
   $ui.Hint.Text = "$($cfg.kLeft) / $($cfg.kRight)  escolher     $($cfg.kPlay)  jogar     $($cfg.kMenu)  opções     Ctrl+Alt+$($cfg.kBack)  voltar"
   $ui.Count.Text = if ($games.Count -eq 1) { '1 jogo' } else { "$($games.Count) jogos" }
   if ($cfg.anim) {
@@ -308,12 +320,51 @@ function Switch-Tab($step) {
   $names = @($ui.Tabs.Children | ForEach-Object { $_.Tag })
   if ($names.Count) { $ui.Filter.SelectedItem = $names[([array]::IndexOf($names, $ui.Filter.SelectedItem) + $step + $names.Count) % $names.Count] }
 }
-function Start-Scan {
-  $ui.Scan.Visibility = if ($cfg.anim -and -not $cfg.performance) { 'Visible' } else { 'Collapsed' }
-  $move = New-Object Windows.Media.TranslateTransform; $ui.Scan.RenderTransform = $move
-  $a = New-Object Windows.Media.Animation.DoubleAnimation(0, [Windows.SystemParameters]::PrimaryScreenHeight, [Windows.Duration][TimeSpan]::FromSeconds(6))
-  $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
-  $move.BeginAnimation([Windows.Media.TranslateTransform]::YProperty, $a)
+function Start-Loop($el, $prop, $from, $to, $sec) {
+  $a = New-Object Windows.Media.Animation.DoubleAnimation($from, $to, [Windows.Duration][TimeSpan]::FromSeconds($sec))
+  $a.AutoReverse = $true; $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
+  $el.BeginAnimation($prop, $a)
+}
+function Start-Slide($el, $x, $y, $ms, $delay) {
+  $move = New-Object Windows.Media.TranslateTransform; $el.RenderTransform = $move
+  foreach ($pair in @(@([Windows.Media.TranslateTransform]::XProperty, $x), @([Windows.Media.TranslateTransform]::YProperty, $y))) {
+    $a = New-Object Windows.Media.Animation.DoubleAnimation($pair[1], 0, [Windows.Duration][TimeSpan]::FromMilliseconds($ms))
+    $a.BeginTime = [TimeSpan]::FromMilliseconds($delay); $a.EasingFunction = New-Object Windows.Media.Animation.CubicEase
+    $move.BeginAnimation($pair[0], $a)
+  }
+}
+function Start-Entrance {
+  if (-not $cfg.anim) { return }
+  $n = 0
+  foreach ($t in $ui.Row.Children) { if ($t.Visibility -eq 'Visible' -and $n -lt 12) { Start-Slide $t 0 90 400 ($n * 60); $n++ } }
+  $n = 0
+  foreach ($x in $ui.Tabs.Children) { Start-Slide $x -60 0 350 ($n * 50); $n++ }
+}
+function Start-Motion {
+  if (-not $cfg.anim) { $ui.Bg.RenderTransform = $null; $ui.Play.BeginAnimation([Windows.UIElement]::OpacityProperty, $null); return }
+  Start-Loop $ui.Play ([Windows.UIElement]::OpacityProperty) 1 0.75 0.9
+  if ($cfg.performance) { $ui.Bg.RenderTransform = $null; return }
+  $zoom = New-Object Windows.Media.ScaleTransform(1, 1); $ui.Bg.RenderTransformOrigin = '0.5,0.5'; $ui.Bg.RenderTransform = $zoom
+  Start-Loop $zoom ([Windows.Media.ScaleTransform]::ScaleXProperty) 1 1.08 14
+  Start-Loop $zoom ([Windows.Media.ScaleTransform]::ScaleYProperty) 1 1.08 14
+}
+function Show-Splash {
+  $w = New-Object Windows.Window
+  $w.WindowStyle = 'None'; $w.WindowState = 'Maximized'; $w.Background = '#07070D'; $w.Topmost = $true; $w.FontFamily = $win.FontFamily
+  $p = New-Object Windows.Controls.StackPanel; $p.VerticalAlignment = 'Center'; $p.HorizontalAlignment = 'Center'; $w.Content = $p
+  $logo = New-Object Windows.Controls.Image; $logo.Source = $big; $logo.Width = 220; $logo.Height = 220; $logo.RenderTransformOrigin = '0.5,0.5'
+  $text = New-Object Windows.Controls.TextBlock; $text.Text = 'GDV//'; $text.FontSize = 96; $text.Foreground = '#FCEE0A'; $text.HorizontalAlignment = 'Center'
+  [void]$p.Children.Add($logo); [void]$p.Children.Add($text)
+  $zoom = New-Object Windows.Media.ScaleTransform(1, 1); $logo.RenderTransform = $zoom
+  Start-Anim $zoom ([Windows.Media.ScaleTransform]::ScaleXProperty) 3 1 700
+  Start-Anim $zoom ([Windows.Media.ScaleTransform]::ScaleYProperty) 3 1 700
+  Start-Anim $logo ([Windows.UIElement]::OpacityProperty) 0 1 700
+  Start-Slide $text -700 0 600 500
+  if ($cfg.sounds) { try { (New-Object System.Media.SoundPlayer "$appDir\guitar.wav").Play() } catch {} }
+  $end = New-Object Windows.Threading.DispatcherTimer; $end.Interval = [TimeSpan]::FromMilliseconds(3000); $end.Tag = $w
+  $end.Add_Tick({ param($s, $e) $s.Stop(); $s.Tag.Close() }); $end.Start()
+  $w.Add_MouseDown({ param($s, $e) $s.Close() })
+  [void]$w.ShowDialog(); $end.Stop()
 }
 function Test-Match($g) {
   $f = "$($ui.Filter.SelectedItem)"
@@ -369,7 +420,7 @@ function Get-GameProcs {
 function Show-Window { $win.Show(); Set-WindowMode; $win.Topmost = $true; [void]$win.Activate(); $win.Topmost = $false }
 
 $cfgFile = Join-Path $dir 'config.json'
-$cfg = @{ layout = 'Tela cheia'; scale = 100; details = $true; intro = $true; pinHash = ''; pinStart = $false; kQuick = 'F1'; pQuick = 16384; size = 'Médio'; anim = $true; performance = $false; notify = $true; sgdbKey = ''; sounds = $true; pMenu = 32768; repo = ''; kLeft = 'Left'; kRight = 'Right'; kPlay = 'Return'; kHide = 'Escape'; kMenu = 'O'; kBack = 'B'; pLeft = 4; pRight = 8; pPlay = 4096; pHide = 8192; pBack = 48; fullscreen = $true; onLaunch = 'Esconder'; escHides = $true; confirmClose = $true; controller = $true; autoImport = $false; sort = 'Nome' }
+$cfg = @{ splash = $true; layout = 'Tela cheia'; scale = 100; details = $true; intro = $true; pinHash = ''; pinStart = $false; kQuick = 'F1'; pQuick = 16384; size = 'Médio'; anim = $true; performance = $false; notify = $true; sgdbKey = ''; sounds = $true; pMenu = 32768; repo = ''; kLeft = 'Left'; kRight = 'Right'; kPlay = 'Return'; kHide = 'Escape'; kMenu = 'O'; kBack = 'B'; pLeft = 4; pRight = 8; pPlay = 4096; pHide = 8192; pBack = 48; fullscreen = $true; onLaunch = 'Esconder'; escHides = $true; confirmClose = $true; controller = $true; autoImport = $false; sort = 'Nome' }
 if (Test-Path $cfgFile) { (Get-Content $cfgFile -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $cfg[$_.Name] = $_.Value } }
 if (-not $cfg.v17) { $cfg.onLaunch = 'Minimizar'; $cfg.v17 = $true }
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -430,7 +481,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $ui.Opts; $menu.IsOpen = $true
 }
 
-$version = '1.7'
+$version = '1.8'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -514,7 +565,7 @@ function Get-Art {
 function Show-Settings {
   if (-not (Test-Pin)) { return }
   $w = New-Object Windows.Window
-  $w.Title = 'Configurações'; $w.Width = 460; $w.SizeToContent = 'Height'; $w.MaxHeight = [Windows.SystemParameters]::WorkArea.Height; $w.Owner = $win; $w.WindowStartupLocation = 'CenterOwner'; $w.Add_PreviewKeyDown({ param($s, $e) if ("$($e.Key)" -eq 'Escape') { $s.Close() } }); $w.Background = '#0B0B12'; $w.Foreground = 'White'; $w.FontSize = 14; $w.ResizeMode = 'NoResize'
+  $w.Title = 'Configurações'; $w.Width = 460; $w.SizeToContent = 'Height'; $w.MaxHeight = [Windows.SystemParameters]::WorkArea.Height; $w.Owner = $win; $w.FontFamily = $win.FontFamily; $w.WindowStartupLocation = 'CenterOwner'; $w.Add_PreviewKeyDown({ param($s, $e) if ("$($e.Key)" -eq 'Escape') { $s.Close() } }); $w.Background = '#0B0B12'; $w.Foreground = 'White'; $w.FontSize = 14; $w.ResizeMode = 'NoResize'
   $p = New-Object Windows.Controls.StackPanel; $p.Margin = 20; $sv = New-Object Windows.Controls.ScrollViewer; $sv.VerticalScrollBarVisibility = 'Auto'; $sv.Content = $p; $w.Content = $sv
   function New-Title($t) { $l = New-Object Windows.Controls.TextBlock; $l.Text = $t; $l.FontSize = 16; $l.FontWeight = 'SemiBold'; $l.Margin = '0,14,0,6'; [void]$p.Children.Add($l) }
   function New-Check($t, $on) { $c = New-Object Windows.Controls.CheckBox; $c.Content = $t; $c.IsChecked = [bool]$on; $c.Margin = '0,4'; $c.Foreground = 'White'; [void]$p.Children.Add($c); $c }
@@ -544,6 +595,7 @@ function Show-Settings {
   $size = New-Combo @('Pequeno','Médio','Grande') $cfg.size
   $anim = New-Check 'Animações' $cfg.anim
   $perf = New-Check 'Modo desempenho (sem imagem de fundo)' $cfg.performance
+  $splash = New-Check 'Abertura animada com guitarra' $cfg.splash
   $note = New-Check 'Avisar quando houver atualização' $cfg.notify
   New-Title 'Chave do SteamGridDB (capas automáticas)'
   $keyBox = New-Object Windows.Controls.PasswordBox; $keyBox.Password = $cfg.sgdbKey; [void]$p.Children.Add($keyBox)
@@ -567,11 +619,11 @@ function Show-Settings {
   $cfg.layout = $layout.SelectedItem; $cfg.scale = $zoomBox.SelectedItem; $cfg.details = $det.IsChecked; $cfg.intro = $intro.IsChecked; $cfg.pinStart = $pinStart.IsChecked
   if ($noPin.IsChecked) { $cfg.pinHash = '' } elseif ($pin.Password) { $cfg.pinHash = Get-Hash $pin.Password }
   $cfg.escHides = $esc.IsChecked; $cfg.controller = $pad.IsChecked
-  $cfg.onLaunch = $launch.SelectedItem; $cfg.confirmClose = $conf.IsChecked; $cfg.autoImport = $imp.IsChecked; $cfg.sort = $sort.SelectedItem; $cfg.repo = $repoBox.Text; $cfg.sounds = $snd.IsChecked; $cfg.sgdbKey = $keyBox.Password; $cfg.size = $size.SelectedItem; $cfg.anim = $anim.IsChecked; $cfg.performance = $perf.IsChecked; $cfg.notify = $note.IsChecked
+  $cfg.onLaunch = $launch.SelectedItem; $cfg.confirmClose = $conf.IsChecked; $cfg.autoImport = $imp.IsChecked; $cfg.sort = $sort.SelectedItem; $cfg.repo = $repoBox.Text; $cfg.sounds = $snd.IsChecked; $cfg.sgdbKey = $keyBox.Password; $cfg.size = $size.SelectedItem; $cfg.anim = $anim.IsChecked; $cfg.performance = $perf.IsChecked; $cfg.notify = $note.IsChecked; $cfg.splash = $splash.IsChecked
   $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8
   if ($boot.IsChecked) { Set-ItemProperty $runKey GDV ('"' + [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName + '"') }
   else { Remove-ItemProperty $runKey GDV -ErrorAction SilentlyContinue }
-  Set-WindowMode; Sort-Games; Show-Games; Show-Tabs; Start-Scan
+  Set-WindowMode; Sort-Games; Show-Games; Show-Tabs; Start-Motion
 }
 
 function Invoke-Launch {
@@ -603,7 +655,7 @@ function Stop-Game {
 
 function New-Overlay($g) {
   $w = New-Object Windows.Window
-  $w.WindowStyle = 'None'; $w.WindowState = 'Maximized'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.Background = $win.Background
+  $w.WindowStyle = 'None'; $w.WindowState = 'Maximized'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.FontFamily = $win.FontFamily; $w.Background = $win.Background
   $grid = New-Object Windows.Controls.Grid; $w.Content = $grid
   $bg = New-Object Windows.Controls.Image; $bg.Source = $ui.Bg.Source; $bg.Stretch = 'UniformToFill'; $bg.Opacity = 0.45; [void]$grid.Children.Add($bg)
   $p = New-Object Windows.Controls.StackPanel; $p.VerticalAlignment = 'Center'; $p.HorizontalAlignment = 'Center'; [void]$grid.Children.Add($p)
@@ -863,7 +915,7 @@ function Set-Bind($value) {
 
 function Show-Binds {
   $w = New-Object Windows.Window
-  $w.Title = 'Controles'; $w.Width = 440; $w.SizeToContent = 'Height'; $w.Owner = $win; $w.WindowStartupLocation = 'CenterOwner'; $w.Background = '#0B0B12'; $w.ResizeMode = 'NoResize'
+  $w.Title = 'Controles'; $w.Width = 440; $w.SizeToContent = 'Height'; $w.Owner = $win; $w.FontFamily = $win.FontFamily; $w.WindowStartupLocation = 'CenterOwner'; $w.Background = '#0B0B12'; $w.ResizeMode = 'NoResize'
   $p = New-Object Windows.Controls.StackPanel; $p.Margin = 20; $w.Content = $p
   $script:bindButtons = @()
   foreach ($key in $actions.Keys) {
@@ -913,7 +965,7 @@ $watch.Start()
 
 function Show-Quick {
   $w = New-Object Windows.Window
-  $w.WindowStyle = 'None'; $w.ResizeMode = 'NoResize'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.Background = '#0B0B12'
+  $w.WindowStyle = 'None'; $w.ResizeMode = 'NoResize'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.FontFamily = $win.FontFamily; $w.Background = '#0B0B12'
   $area = [Windows.SystemParameters]::WorkArea; $w.Width = 320; $w.Height = $area.Height; $w.Left = $area.Right - 320; $w.Top = $area.Top
   $p = New-Object Windows.Controls.StackPanel; $p.Margin = 20; $w.Content = $p
   $title = New-Object Windows.Controls.TextBlock; $title.Text = 'Menu rápido'; $title.FontSize = 24; $title.Foreground = 'White'; $title.Margin = '0,0,0,16'; [void]$p.Children.Add($title)
@@ -947,8 +999,8 @@ $ui.Quick.Add_Click({ Show-Quick })
 $ui.Update.Add_Click({ Test-Update -Manual })
 foreach ($x in @('Todos','Favoritos') + @($platforms.Keys)) { [void]$ui.Filter.Items.Add($x) }
 $ui.Filter.SelectedIndex = 0
-$ui.Filter.Add_SelectionChanged({ Show-Games; Show-Tabs })
-Show-Tabs; Start-Scan
+$ui.Filter.Add_SelectionChanged({ Show-Games; Show-Tabs; Start-Entrance })
+Show-Tabs; Start-Motion
 $ui.Search.Add_TextChanged({ Show-Games })
 
 $tray = New-Object System.Windows.Forms.NotifyIcon
@@ -967,7 +1019,9 @@ Sort-Games
 Show-Games
 $big = Get-Icon ([pscustomobject]@{ path = $exe })
 $win.Icon = $big; $ui.Brand.Source = $big
+if ($cfg.splash) { Show-Splash }
 $win.Show()
+Start-Entrance
 Start-Anim $win.Content ([Windows.UIElement]::OpacityProperty) 0 1 600
 [Windows.Threading.Dispatcher]::CurrentDispatcher.add_UnhandledException({ param($s, $e) Write-Log $e.Exception; $e.Handled = $true })
 Test-Update -Notify

@@ -18,6 +18,9 @@ RequestExecutionLevel user
 Section
   SetOutPath "$INSTDIR"
   File "GDV.exe"
+  File "Rajdhani-Bold.ttf"
+  File "OFL.txt"
+  File "guitar.wav"
   WriteUninstaller "$INSTDIR\Desinstalar.exe"
   CreateShortcut "$DESKTOP\GDV.lnk" "$INSTDIR\GDV.exe"
   CreateShortcut "$SMPROGRAMS\GDV.lnk" "$INSTDIR\GDV.exe"
@@ -27,6 +30,9 @@ Section
 SectionEnd
 Section "Uninstall"
   Delete "$INSTDIR\GDV.exe"
+  Delete "$INSTDIR\Rajdhani-Bold.ttf"
+  Delete "$INSTDIR\OFL.txt"
+  Delete "$INSTDIR\guitar.wav"
   Delete "$INSTDIR\Desinstalar.exe"
   RMDir "$INSTDIR"
   Delete "$DESKTOP\GDV.lnk"
