@@ -298,7 +298,7 @@ function Start-Anim($el, $prop, $from, $to, $ms) {
 $script:tiles = @{}
 function Get-VideoFile($g) {
   if ($g.video -and (Test-Path -LiteralPath $g.video)) { return $g.video }
-  $file = Join-Path $dir ("video2_" + ($g.name -replace '[^\w]', '_') + '.mp4')
+  $file = Join-Path $dir ("video3_" + ($g.name -replace '[^\w]', '_') + '.mp4')
   if ((Test-Path $file) -and (Get-Item $file).Length -gt 10000) { return $file }
   if ($script:tried[$g.name] -or -not (Test-Online)) { return $null }
   $ffmpeg = (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue).Source
@@ -315,7 +315,7 @@ function Get-VideoFile($g) {
     $movie = (Invoke-RestMethod "https://store.steampowered.com/api/appdetails?appids=$id" -TimeoutSec 4)."$id".data.movies | Select-Object -First 1
     if (-not $movie.hls_h264) { Write-Log "Sem vídeo na Steam: $($g.name)"; return $null }
     $part = "$file.part.mp4"
-    $arguments = "-y -loglevel error -i `"$($movie.hls_h264)`" -map 0:v:0 -map 0:a:0? -t 20 -c:v copy -c:a aac -b:a 128k `"$part`""
+    $arguments = "-y -loglevel error -i `"$($movie.hls_h264)`" -map 0:v:0 -map 0:a:0? -c:v copy -c:a aac -b:a 128k `"$part`""
     $proc = Start-Process $ffmpeg -ArgumentList $arguments -WindowStyle Hidden -PassThru
     $null = $proc.Handle
     $script:download = @{ proc = $proc; part = $part; file = $file; name = $g.name }
@@ -356,6 +356,7 @@ function Play-Video {
   if ($cfg.anim) { Start-Anim $ui.VideoBox ([Windows.UIElement]::OpacityProperty) 0 1 500 }
 }
 $script:tried = @{}
+Remove-Item (Join-Path $dir "video_*.mp4"), (Join-Path $dir "video2_*.mp4") -ErrorAction SilentlyContinue
 $videoTimer = New-Object Windows.Threading.DispatcherTimer
 $videoTimer.Interval = [TimeSpan]::FromMilliseconds(350)
 $videoTimer.Add_Tick({ $videoTimer.Stop(); Play-Video })
@@ -651,7 +652,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $ui.Opts; $menu.IsOpen = $true
 }
 
-$version = '2.8'
+$version = '2.9'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -1278,7 +1279,7 @@ $prefetch.Interval = [TimeSpan]::FromSeconds(5)
 $prefetch.Add_Tick({
   if (-not $cfg.video -or -not $win.IsVisible -or $win.WindowState -eq 'Minimized' -or ((Get-Date) - $script:lastMove).TotalSeconds -lt 15 -or (Test-Converting)) { return }
   foreach ($g in @($games.ToArray())) {
-    if ($script:tried[$g.name] -or (Test-Path (Join-Path $dir ("video2_" + ($g.name -replace '[^\w]', '_') + '.mp4')))) { continue }
+    if ($script:tried[$g.name] -or (Test-Path (Join-Path $dir ("video3_" + ($g.name -replace '[^\w]', '_') + '.mp4')))) { continue }
     [void](Get-VideoFile $g); return
   }
 })
