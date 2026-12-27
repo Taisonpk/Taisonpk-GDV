@@ -47,7 +47,14 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
   <Grid Margin="64,32">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="290"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top"><Image x:Name="Brand" Width="46" Height="46"/><TextBlock Text="G D V" Foreground="#E6C877" FontSize="30" FontWeight="Bold" Margin="12,0,32,0" VerticalAlignment="Center"/><TextBlock x:Name="Count" FontSize="16" Opacity="0.6" VerticalAlignment="Center"/></StackPanel>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top"><TextBlock Text="Buscar  " Opacity="0.7" VerticalAlignment="Center"/><TextBox x:Name="Search" Width="220" Padding="6,3"/><ComboBox x:Name="Filter" Width="150" Margin="10,0,0,0" Foreground="Black"/></StackPanel>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top"><Border Background="#CC0B0B12" BorderBrush="#00F0FF" BorderThickness="0,0,0,3" CornerRadius="18,0,18,0" Padding="16,6"><StackPanel Orientation="Horizontal">
+     <TextBlock Text="⌕" FontSize="24" Foreground="#FCEE0A" VerticalAlignment="Center" Margin="0,-4,10,0"/>
+     <Grid><TextBlock x:Name="SearchHint" Text="Buscar jogo..." Opacity="0.5" FontSize="17" VerticalAlignment="Center" Margin="3,0,0,0" IsHitTestVisible="False"/>
+      <TextBox x:Name="Search" Width="220" FontSize="17" Background="Transparent" Foreground="White" CaretBrush="#FCEE0A" BorderThickness="0" VerticalContentAlignment="Center">
+       <TextBox.Triggers>
+        <EventTrigger RoutedEvent="GotKeyboardFocus"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="Width" To="360" Duration="0:0:0.25"/></Storyboard></BeginStoryboard></EventTrigger>
+        <EventTrigger RoutedEvent="LostKeyboardFocus"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="Width" To="220" Duration="0:0:0.25"/></Storyboard></BeginStoryboard></EventTrigger>
+       </TextBox.Triggers></TextBox></Grid></StackPanel></Border><ComboBox x:Name="Filter" Width="150" Margin="10,0,0,0" Foreground="Black"/></StackPanel>
    <TextBlock x:Name="Sys" FontSize="13" Opacity="0.6" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,100,0"/>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,72,0,0">
     <Button x:Name="Min" Content="—" Margin="0,0,4,0" FontSize="14"/><Button x:Name="CloseBtn" Content="✕" Background="#FF2A6D" Foreground="White" Margin="0" FontSize="14"/>
@@ -61,11 +68,11 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
     <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <StackPanel VerticalAlignment="Bottom"><Image x:Name="Logo" Stretch="Uniform" MaxWidth="460" MaxHeight="120" HorizontalAlignment="Left" Margin="0,0,0,12"/>
     <Border x:Name="NameBar" Background="White" BorderBrush="#FF2A6D" BorderThickness="10,0,0,0" Padding="18,4,36,4" HorizontalAlignment="Left"><TextBlock x:Name="Name" Foreground="Black" FontSize="34" FontWeight="Bold" TextTrimming="CharacterEllipsis"/></Border></StackPanel>
-    <Border x:Name="VideoBox" Grid.RowSpan="2" Width="560" Height="315" HorizontalAlignment="Right" VerticalAlignment="Center" BorderBrush="#00F0FF" BorderThickness="2" Background="Black" Visibility="Collapsed"><Grid>
-     <MediaElement x:Name="Video" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="UniformToFill"/>
-     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8" Opacity="0.9">
+    <StackPanel x:Name="VideoBox" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
+     <Border Width="500" Height="281" BorderBrush="#00F0FF" BorderThickness="2" Background="Black"><MediaElement x:Name="Video" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="UniformToFill"/></Border>
+     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
       <Button x:Name="VPause" Content="PAUSAR" FontSize="13" Margin="0,0,4,0"/><Button x:Name="VMute" FontSize="13" Margin="0,0,4,0"/><Button x:Name="VDown" Content="VOL −" FontSize="13" Margin="0,0,4,0"/><Button x:Name="VUp" Content="VOL +" FontSize="13" Margin="0"/>
-     </StackPanel></Grid></Border>
+     </StackPanel></StackPanel>
     <StackPanel Grid.Row="1">
     <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
      <Image x:Name="Icon" Width="44" Height="44" Margin="0,0,14,0"/>
@@ -91,7 +98,7 @@ $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x
 $appDir = Split-Path ([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName)
 if (Test-Path "$appDir\Rajdhani-Bold.ttf") { $win.FontFamily = New-Object Windows.Media.FontFamily((New-Object Uri("$appDir\")), './#Rajdhani') }
 $ui = @{}
-foreach ($n in 'Update','Quick','NameBar','Tabs','Min','CloseBtn','VideoBox','Video','VPause','VMute','VDown','VUp','Search','Filter','Sys','Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
+foreach ($n in 'Update','Quick','NameBar','Tabs','Min','CloseBtn','VideoBox','Video','VPause','VMute','VDown','VUp','Search','SearchHint','Filter','Sys','Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
 
 Add-Type -AssemblyName System.Drawing
 $steamRoot = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
@@ -114,23 +121,46 @@ $script:ids = @{}
 function Find-AppId($g) {
   if ($g.path -match '^steam://rungameid/(\d+)') { return $Matches[1] }
   if ($script:ids.ContainsKey($g.name)) { return $script:ids[$g.name] }
-  $memo = Join-Path $dir ('appid_' + ($g.name -replace '[^\w]', '_') + '.txt')
+  $memo = Join-Path $dir ('appid2_' + ($g.name -replace '[^\w]', '_') + '.txt')
   if (Test-Path $memo) { $found = Get-Content $memo -TotalCount 1; $script:ids[$g.name] = $found; return $found }
   if (-not (Test-Online)) { return $null }
   $found = $null
   try {
     [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
-    $name = $g.name -replace '(?i)\s*[-:]?\s*\S+ edition$', ''
+    $name = $g.name -replace '[™®©]', '' -replace "(?i)\s*[-:–]?\s*(sunset|deluxe|standard|definitive|ultimate|complete|gold|goty|game of the year|digital|premium|enhanced|anniversary)(\s+edition)?\s*$", ''
     $plain = ($name -replace '[^\p{L}\p{Nd}]', '').ToLower()
     $items = (Invoke-RestMethod "https://store.steampowered.com/api/storesearch/?term=$([Uri]::EscapeDataString($name))&l=english&cc=us" -TimeoutSec 4).items
-    $found = ($items | Where-Object { $other = ($_.name -replace '[^\p{L}\p{Nd}]', '').ToLower(); $other -eq $plain -or $other.StartsWith($plain) } | Select-Object -First 1).id
+    $found = ($items | Where-Object { $other = ($_.name -replace '[^\p{L}\p{Nd}]', '').ToLower(); $other -eq $plain -or $other.StartsWith($plain) -or ($other.Length -gt 5 -and $plain.StartsWith($other)) } | Select-Object -First 1).id
     Set-Content $memo "$found"
   } catch { Write-Log "Busca de $($g.name): $_" }
   $script:ids[$g.name] = $found
   $found
 }
+$script:catalog = $null
+function Get-EpicImage($g, $kind) {
+  if ($g.path -notmatch 'com\.epicgames\.launcher://apps/([^?]+)') { return $null }
+  $app = [Uri]::UnescapeDataString($Matches[1]) -replace '^.*:', ''
+  $file = Join-Path $dir "epic_${app}_$kind.jpg"
+  if (Test-Path $file) { return $file }
+  if ($null -eq $script:catalog) {
+    $script:catalog = @{}
+    try {
+      $raw = Get-Content "$env:ProgramData\Epic\EpicGamesLauncher\Data\Catalog\catcache.bin" -Raw -ErrorAction Stop
+      foreach ($item in ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($raw)) | ConvertFrom-Json)) {
+        foreach ($release in $item.releaseInfo) { $script:catalog[$release.appId] = $item.keyImages }
+      }
+    } catch { Write-Log "Catálogo da Epic: $_" }
+  }
+  $type = @{ cover = 'DieselGameBoxTall'; hero = 'DieselGameBox'; logo = 'DieselGameBoxLogo' }[$kind]
+  $url = ($script:catalog[$app] | Where-Object { $_.type -eq $type } | Select-Object -First 1).url
+  if (-not $url -or -not (Test-Online)) { return $null }
+  try { [Net.ServicePointManager]::SecurityProtocol = 'Tls12'; (New-Object Net.WebClient).DownloadFile($url, $file); return $file }
+  catch { if (Test-Path $file) { Remove-Item $file }; Write-Log "Imagem da Epic: $_"; return $null }
+}
 function Find-Art($g, $kind) {
   if ($g.$kind -and (Test-Path -LiteralPath $g.$kind)) { return $g.$kind }
+  $epic = Get-EpicImage $g $kind
+  if ($epic) { return $epic }
   $id = Find-AppId $g
   if (-not $id) { return $null }
   $key = "$id $kind"
@@ -174,8 +204,13 @@ function Get-Target($path) {
   @($path, '')
 }
 
+$script:plats = @{}
 function Get-Platform($g) {
   if ($g.platform) { return $g.platform }
+  if (-not $script:plats.ContainsKey($g.path)) { $script:plats[$g.path] = Resolve-Platform $g }
+  $script:plats[$g.path]
+}
+function Resolve-Platform($g) {
   $t = "$($g.path) $((Get-Target $g.path) -join ' ')"
   switch -Regex ($t) {
     'steam://|steamapps' { return 'Steam' }
@@ -208,7 +243,11 @@ function Get-Icon($g) {
     if ($m) { $file = $m.Matches[0].Groups[1].Value }
   } elseif ($g.path -like 'com.epicgames*') {
     $folder = Get-GameFolder $g
-    if ($folder) { $file = (Get-ChildItem -LiteralPath $folder -Filter *.exe -Recurse -Depth 2 -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'unins|setup|redist|crash|helper|easyanticheat' } | Sort-Object Length -Descending | Select-Object -First 1).FullName }
+    foreach ($m in Get-ChildItem "$env:ProgramData\Epic\EpicGamesLauncher\Data\Manifests\*.item" -ErrorAction SilentlyContinue) {
+      $j = Get-Content $m.FullName -Raw | ConvertFrom-Json
+      if ($g.path -match [regex]::Escape($j.AppName) -and $j.LaunchExecutable) { $file = Join-Path $j.InstallLocation $j.LaunchExecutable; break }
+    }
+    if (-not $file -and $folder) { $file = (Get-ChildItem -LiteralPath $folder -Filter *.exe -Recurse -Depth 5 -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'unins|setup|redist|crash|helper|easyanticheat' } | Sort-Object Length -Descending | Select-Object -First 1).FullName }
   } else { $file = (Get-Target $g.path)[0] }
   $img = $null
   if ($file -and (Test-Path -LiteralPath $file)) {
@@ -303,7 +342,7 @@ function Change-VideoSound($step) {
   $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8
   Set-VideoSound
 }
-$ui.VPause.Add_Click({ $script:paused = -not $script:paused; if ($script:paused) { $ui.Video.Pause() } else { $ui.Video.Play() }; Set-VideoSound })
+$ui.VPause.Add_Click({ if ($script:ended) { $script:ended = $false; $script:paused = $false; $ui.Video.Position = [TimeSpan]::Zero; $ui.Video.Play(); Set-VideoSound; return }; $script:paused = -not $script:paused; if ($script:paused) { $ui.Video.Pause() } else { $ui.Video.Play() }; Set-VideoSound })
 $ui.VMute.Add_Click({ Change-VideoSound 0 })
 $ui.VDown.Add_Click({ Change-VideoSound -10 })
 $ui.VUp.Add_Click({ Change-VideoSound 10 })
@@ -313,14 +352,14 @@ function Play-Video {
   $file = Get-VideoFile $games[$script:i]
   if (Test-Converting) { $videoTimer.Start(); return }
   if (-not $file) { return }
-  $ui.VideoBox.Visibility = 'Visible'; $ui.Video.Source = [Uri]$file; $script:paused = $false; Set-VideoSound; $ui.Video.Play()
+  $ui.VideoBox.Visibility = 'Visible'; $ui.Video.Source = [Uri]$file; $script:paused = $false; $script:ended = $false; Set-VideoSound; $ui.Video.Play()
   if ($cfg.anim) { Start-Anim $ui.VideoBox ([Windows.UIElement]::OpacityProperty) 0 1 500 }
 }
 $script:tried = @{}
 $videoTimer = New-Object Windows.Threading.DispatcherTimer
 $videoTimer.Interval = [TimeSpan]::FromMilliseconds(350)
 $videoTimer.Add_Tick({ $videoTimer.Stop(); Play-Video })
-$ui.Video.Add_MediaEnded({ $ui.Video.Position = [TimeSpan]::Zero; $ui.Video.Play() })
+$ui.Video.Add_MediaEnded({ $script:ended = $true; $ui.Video.Pause(); $ui.VPause.Content = 'VER DE NOVO' })
 $ui.Video.Add_MediaFailed({ param($s, $e) Write-Log "Vídeo: $($e.ErrorException.Message)"; Stop-Video })
 $win.Add_StateChanged({ if ($win.WindowState -eq 'Minimized') { Stop-Video } else { $videoTimer.Start() } })
 $win.Add_IsVisibleChanged({ if ($win.IsVisible) { $videoTimer.Start() } else { Stop-Video } })
@@ -365,7 +404,7 @@ function Show-Games {
     if ($sel -and $cfg.anim) {
       $glow = New-Object Windows.Media.SolidColorBrush([Windows.Media.ColorConverter]::ConvertFromString('#00F0FF'))
       $ca = New-Object Windows.Media.Animation.ColorAnimation([Windows.Media.ColorConverter]::ConvertFromString('#FF2A6D'), [Windows.Duration][TimeSpan]::FromSeconds(0.9))
-      $ca.AutoReverse = $true; $ca.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
+      [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($ca, 20); $ca.AutoReverse = $true; $ca.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
       $glow.BeginAnimation([Windows.Media.SolidColorBrush]::ColorProperty, $ca); $t.BorderBrush = $glow
     }
     [void]$ui.Row.Children.Add($t)
@@ -378,7 +417,7 @@ function Show-Games {
   if ($games.Count) {
     $g = $games[$script:i]
     $logo = Get-Img (Find-Art $g 'logo') 800
-    $hero = Get-Img (Find-Art $g 'hero') 1920
+    $hero = Get-Img (Find-Art $g 'hero') 1600
     $ui.Name.Text = $g.name
     $ui.Scroll.ScrollToHorizontalOffset([Math]::Max(0, ($before - 1) * ($base + 14)))
   } else { $ui.Name.Text = 'Adicione seu primeiro jogo' }
@@ -423,6 +462,7 @@ function Switch-Tab($step) {
 function Start-Loop($el, $prop, $from, $to, $sec) {
   $a = New-Object Windows.Media.Animation.DoubleAnimation($from, $to, [Windows.Duration][TimeSpan]::FromSeconds($sec))
   $a.AutoReverse = $true; $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
+  [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($a, 24)
   $el.BeginAnimation($prop, $a)
 }
 function Start-Slide($el, $x, $y, $ms, $delay) {
@@ -611,7 +651,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $ui.Opts; $menu.IsOpen = $true
 }
 
-$version = '2.6'
+$version = '2.7'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -1254,7 +1294,7 @@ foreach ($x in @('Todos','Favoritos') + @($platforms.Keys)) { [void]$ui.Filter.I
 $ui.Filter.SelectedIndex = 0
 $ui.Filter.Add_SelectionChanged({ Show-Games; Show-Tabs; Start-Entrance })
 Show-Tabs; Start-Motion
-$ui.Search.Add_TextChanged({ Show-Games })
+$ui.Search.Add_TextChanged({ $ui.SearchHint.Visibility = if ($ui.Search.Text) { 'Collapsed' } else { 'Visible' }; Show-Games })
 
 $tray = New-Object System.Windows.Forms.NotifyIcon
 $exe = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
