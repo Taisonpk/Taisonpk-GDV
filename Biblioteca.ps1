@@ -49,6 +49,10 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top"><Image x:Name="Brand" Width="46" Height="46"/><TextBlock Text="GDV//" Foreground="#FCEE0A" FontSize="30" FontWeight="Bold" Margin="12,0,32,0" VerticalAlignment="Center"/><TextBlock x:Name="Count" FontSize="16" Opacity="0.6" VerticalAlignment="Center"/></StackPanel>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top"><TextBlock Text="Buscar  " Opacity="0.7" VerticalAlignment="Center"/><TextBox x:Name="Search" Width="220" Padding="6,3"/><ComboBox x:Name="Filter" Width="150" Margin="10,0,0,0" Foreground="Black"/></StackPanel>
    <TextBlock x:Name="Sys" FontSize="13" Opacity="0.6" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,100,0"/>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,72,0,0">
+    <Button x:Name="VolDown" Content="VOL −" Margin="0,0,4,0" FontSize="14"/><Button x:Name="Mute" Content="MUDO" Margin="0,0,4,0" FontSize="14"/><Button x:Name="VolUp" Content="VOL +" Margin="0,0,4,0" FontSize="14"/>
+    <Button x:Name="AppSound" Margin="0,0,16,0" FontSize="14"/><Button x:Name="Min" Content="—" Margin="0,0,4,0" FontSize="14"/><Button x:Name="CloseBtn" Content="✕" Background="#FF2A6D" Foreground="White" Margin="0" FontSize="14"/>
+   </StackPanel>
    <TextBlock x:Name="Clock" FontSize="26" FontWeight="Light" HorizontalAlignment="Right"/>
    <StackPanel x:Name="Tabs" Orientation="Horizontal" Margin="0,72,0,0"/>
    <ScrollViewer x:Name="Scroll" Grid.Row="1" Margin="0,16,0,0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
@@ -83,7 +87,7 @@ $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x
 $appDir = Split-Path ([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName)
 if (Test-Path "$appDir\Rajdhani-Bold.ttf") { $win.FontFamily = New-Object Windows.Media.FontFamily((New-Object Uri("$appDir\")), './#Rajdhani') }
 $ui = @{}
-foreach ($n in 'Update','Quick','NameBar','Tabs','Search','Filter','Sys','Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
+foreach ($n in 'Update','Quick','NameBar','Tabs','VolDown','Mute','VolUp','AppSound','Min','CloseBtn','Search','Filter','Sys','Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
 
 Add-Type -AssemblyName System.Drawing
 $steamRoot = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
@@ -481,7 +485,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $ui.Opts; $menu.IsOpen = $true
 }
 
-$version = '1.8'
+$version = '1.9'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -512,7 +516,7 @@ function Test-Update([switch]$Manual, [switch]$Notify) {
     (New-Object Net.WebClient).DownloadFile($asset.browser_download_url, $file)
     if ($asset.digest -and ("sha256:$((Get-FileHash $file -Algorithm SHA256).Hash)" -ne $asset.digest)) { Remove-Item $file; throw 'O arquivo baixado não confere com o publicado.' }
     Start-Process $file
-    $win.Close()
+    Exit-App
     $script:updating = $true
   } catch {
     Write-Log "Atualização: $_"
@@ -623,7 +627,7 @@ function Show-Settings {
   $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8
   if ($boot.IsChecked) { Set-ItemProperty $runKey GDV ('"' + [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName + '"') }
   else { Remove-ItemProperty $runKey GDV -ErrorAction SilentlyContinue }
-  Set-WindowMode; Sort-Games; Show-Games; Show-Tabs; Start-Motion
+  Set-WindowMode; Sort-Games; Show-Games; Update-SoundButton; Show-Tabs; Start-Motion
 }
 
 function Invoke-Launch {
@@ -774,7 +778,35 @@ $ui.PlatBtn.Add_Click({
 })
 $ui.Opts.Add_Click({ Show-GameMenu })
 $ui.Config.Add_Click({ Show-Settings })
-$ui.Quit.Add_Click({ $win.Close() })
+function Exit-App { $script:quit = $true; $win.Close() }
+function Send-Volume($key) { [Win]::keybd_event($key, 0, 0, [UIntPtr]::Zero); [Win]::keybd_event($key, 0, 2, [UIntPtr]::Zero) }
+function Update-SoundButton { $ui.AppSound.Content = if ($cfg.sounds) { 'SONS DO GDV: SIM' } else { 'SONS DO GDV: NÃO' } }
+function Show-CloseChoice {
+  $w = New-Object Windows.Window
+  $w.WindowStyle = 'None'; $w.ResizeMode = 'NoResize'; $w.SizeToContent = 'WidthAndHeight'; $w.Background = '#0B0B12'; $w.BorderBrush = '#00F0FF'; $w.BorderThickness = 2
+  $w.WindowStartupLocation = 'CenterScreen'; $w.Topmost = $true; $w.FontFamily = $win.FontFamily
+  $p = New-Object Windows.Controls.StackPanel; $p.Margin = 28; $w.Content = $p
+  $title = New-Object Windows.Controls.TextBlock; $title.Text = 'O que deseja fazer?'; $title.Foreground = 'White'; $title.FontSize = 26; $title.Margin = '0,0,0,18'; [void]$p.Children.Add($title)
+  $row = New-Object Windows.Controls.StackPanel; $row.Orientation = 'Horizontal'; [void]$p.Children.Add($row)
+  foreach ($label in 'Minimizar', 'Fechar o app', 'Cancelar') {
+    $x = New-Object Windows.Controls.Button; $x.Style = $win.FindResource([Windows.Controls.Button]); $x.Focusable = $true; $x.Content = $label
+    $x.Add_Click({ param($s, $e) $script:closeChoice = $s.Content; $w.Close() }); [void]$row.Children.Add($x)
+  }
+  $w.Add_PreviewKeyDown({ param($s, $e) if ("$($e.Key)" -eq 'Escape') { $s.Close() } })
+  $w.Add_ContentRendered({ [void]$row.Children[0].Focus() })
+  $script:closeChoice = ''; $script:dialog = $w; [void]$w.ShowDialog()
+  if ($script:closeChoice -eq 'Minimizar') { $win.WindowState = 'Minimized' }
+  elseif ($script:closeChoice -eq 'Fechar o app') { Exit-App }
+}
+$win.Add_Closing({ param($s, $e) if (-not $script:quit) { $e.Cancel = $true; [void]$win.Dispatcher.BeginInvoke([Action]{ Show-CloseChoice }) } })
+$ui.VolDown.Add_Click({ Send-Volume 174 })
+$ui.VolUp.Add_Click({ Send-Volume 175 })
+$ui.Mute.Add_Click({ Send-Volume 173 })
+$ui.AppSound.Add_Click({ $cfg.sounds = -not $cfg.sounds; $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8; Update-SoundButton })
+$ui.Min.Add_Click({ $win.WindowState = 'Minimized' })
+$ui.CloseBtn.Add_Click({ Show-CloseChoice })
+Update-SoundButton
+$ui.Quit.Add_Click({ Show-CloseChoice })
 function Set-Art($kind) {
   if (-not $games.Count) { return }
   $f = Select-File 'Imagens|*.jpg;*.jpeg;*.png'
@@ -802,7 +834,7 @@ $win.Add_PreviewKeyDown({ param($s, $e)
   elseif ($k -eq $cfg.kPlay) { Start-Game }
   elseif ($k -eq $cfg.kQuick) { Show-Quick }
   elseif ($k -eq $cfg.kMenu) { Show-GameMenu }
-  elseif ($k -eq $cfg.kHide) { if ($cfg.escHides) { $win.Hide() } else { $win.Close() } }
+  elseif ($k -eq $cfg.kHide) { if ($cfg.escHides) { $win.Hide() } else { Exit-App } }
   else { return }
   $e.Handled = $true
 })
@@ -1008,7 +1040,7 @@ $exe = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
 $tray.Icon = [System.Drawing.Icon]::ExtractAssociatedIcon($exe); $tray.Text = 'GDV (Ctrl+Alt+B)'; $tray.Visible = $true
 $tray.ContextMenu = New-Object System.Windows.Forms.ContextMenu
 [void]$tray.ContextMenu.MenuItems.Add('Abrir', [EventHandler]{ Show-Window })
-[void]$tray.ContextMenu.MenuItems.Add('Sair', [EventHandler]{ $win.Close() })
+[void]$tray.ContextMenu.MenuItems.Add('Sair', [EventHandler]{ Exit-App })
 $tray.Add_DoubleClick({ Show-Window })
 $win.Add_Closed({ $tray.Dispose(); $show.Dispose(); [Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown() })
 
