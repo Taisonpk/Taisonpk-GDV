@@ -136,12 +136,25 @@ $watch = New-Object Windows.Threading.DispatcherTimer
 $watch.Interval = [TimeSpan]::FromSeconds(3)
 $watch.Add_Tick({ Watch-Game })
 $watch.Start()
+$script:stamp = ''; $script:fullScan = [DateTime]::MinValue
+function Get-StoreStamp {
+  $places = @("$env:ProgramData\Epic\EpicGamesLauncher\Data\Manifests")
+  if ($steamRoot) {
+    $places += Join-Path $steamRoot 'steamapps'
+    $places += Select-String -Path (Join-Path $steamRoot 'steamapps\libraryfolders.vdf') -Pattern '"path"\s+"(.+)"' -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.Matches[0].Groups[1].Value.Replace('\\','\') 'steamapps' }
+  }
+  ($places | ForEach-Object { (Get-Item -LiteralPath $_ -ErrorAction SilentlyContinue).LastWriteTimeUtc.Ticks }) -join ';'
+}
 $scan = New-Object Windows.Threading.DispatcherTimer
 $scan.Interval = [TimeSpan]::FromSeconds(8)
 $scan.Add_Tick({
   if (($script:dialog -and $script:dialog.IsVisible) -or ($script:menu -and $script:menu.IsOpen)) { return }
   $scan.Interval = [TimeSpan]::FromSeconds(45)
-  if ($cfg.autoImport) { try { Import-Stores -Silent } catch { Write-Log "Busca de jogos: $_" } }
+  if ($cfg.autoImport) { $stamp = Get-StoreStamp
+    if ($stamp -ne $script:stamp -or ((Get-Date) - $script:fullScan).TotalMinutes -ge 10) {
+      $script:stamp = $stamp; $script:fullScan = Get-Date
+      try { Import-Stores -Silent } catch { Write-Log "Busca de jogos: $_" }
+    } }
 })
 $scan.Start()
 $prefetch = New-Object Windows.Threading.DispatcherTimer
@@ -226,7 +239,7 @@ if (-not $cfg.nick) { Set-Nick }
 $sync.repo = ($cfg.repo -replace '^https?://github\.com/', '' -replace '\.git/?$', '').Trim().Trim('/')
 $background = [PowerShell]::Create(); [void]$background.AddScript($worker.ToString()).AddArgument($sync).AddArgument($dir); [void]$background.BeginInvoke()
 Add-Queue
-$script:applied = 0; $script:count = $games.Count
+$script:applied = 0; $script:lastApply = Get-Date; $script:count = $games.Count
 $refresh = New-Object Windows.Threading.DispatcherTimer
 $refresh.Interval = [TimeSpan]::FromSeconds(3)
 $refresh.Add_Tick({
@@ -235,8 +248,11 @@ $refresh.Add_Tick({
     $script:notified = $sync.latest; $ui.Update.Visibility = 'Visible'; Show-Toast "Nova versão $($sync.latest) do GDV disponível"
   }
   if ($sync.changed -eq $script:applied -or -not $win.IsActive -or ($script:dialog -and $script:dialog.IsVisible) -or ($script:menu -and $script:menu.IsOpen)) { return }
+  if ((((Get-Date) - $script:lastApply).TotalSeconds -lt 20 -and $sync.queue.Count) -or ((Get-Date) - $script:lastMove).TotalSeconds -lt 3) { return }
   $script:applied = $sync.changed
-  $script:art = @{}; $script:tiles = @{}; Show-Games
+  foreach ($k in @($script:art.Keys)) { if ($k -notlike 'icon *' -and -not ($script:art[$k] -and (Test-Path -LiteralPath $script:art[$k]))) { $script:art.Remove($k) } }
+  foreach ($k in @($script:tiles.Keys)) { if ($script:tiles[$k].Background -isnot [Windows.Media.ImageBrush]) { $script:tiles.Remove($k) } }
+  $script:lastApply = Get-Date; Show-Games
 })
 $refresh.Start()
 

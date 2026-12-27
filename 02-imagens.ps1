@@ -232,7 +232,7 @@ $win.Add_IsVisibleChanged({ if ($win.IsVisible) { $videoTimer.Start() } else { S
 
 function Close-Preview {
   $hoverTimer.Stop()
-  if ($script:previa) { $script:previaView.Dispose(); $script:previa.Close(); $script:previa = $null }
+  if ($script:previa -and $script:previa.IsVisible) { $script:previaView.Source = [Uri]'about:blank'; $script:previa.Hide() }
 }
 function Select-Preview {
   if ($games.Count -and $script:i -lt $ui.Row.Children.Count) { $script:hover = $ui.Row.Children[$script:i]; $hoverTimer.Stop(); $hoverTimer.Start() }
@@ -246,6 +246,7 @@ function Show-Preview($t) {
     $nome = [Net.WebUtility]::HtmlEncode($g.name)
     $file = Join-Path $dir 'previa.html'
     Set-Content $file -Encoding UTF8 -Value "<!doctype html><meta charset=utf-8><body style='margin:0;background:#0b0f1a;color:white;font:bold 16px sans-serif;overflow:hidden'><div style='padding:10px'>$nome</div><video id=v autoplay muted loop playsinline style='width:100%'></video><script src='https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js'></script><script>const v=document.getElementById('v'),u='$($movie.hls_h264)';if(window.Hls&&Hls.isSupported()){const h=new Hls();h.loadSource(u);h.attachMedia(v)}else v.src=u</script>"
+    if (-not $script:previa) {
     $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
     $w.WindowStyle = 'None'; $w.ResizeMode = 'NoResize'; $w.ShowInTaskbar = $false; $w.ShowActivated = $false; $w.Owner = $win; $w.Width = 440; $w.Height = 290; $w.Background = '#0B0F1A'
     $view = New-Object Microsoft.Web.WebView2.WinForms.WebView2
@@ -253,19 +254,22 @@ function Show-Preview($t) {
     $options.UserDataFolder = Join-Path $dir 'web'; $options.AdditionalBrowserArguments = '--autoplay-policy=no-user-gesture-required'
     $view.CreationProperties = $options
     $wrap = New-Object System.Windows.Forms.Integration.WindowsFormsHost; $wrap.Child = $view; $w.Content = $wrap
+    $script:previa = $w; $script:previaView = $view
+    }
+    $w = $script:previa; $view = $script:previaView
+    $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
     $area = if ($win.WindowState -eq 'Maximized') { Get-Area } else { New-Object Windows.Rect($win.Left, $win.Top, $win.ActualWidth, $win.ActualHeight) }
     $lado = $cfg.view -in 'Lista', 'Grade'
     $w.WindowStartupLocation = 'Manual'
     $w.Left = $area.Left + $area.Width * $(if ($lado) { 0.05 } else { 0.6 })
     $w.Top = $area.Top + $area.Height * $(if ($lado) { 0.2 } else { 0.48 })
-    $script:previa = $w; $script:previaView = $view
     $w.Show()
     $view.Source = [Uri]$file
   } catch { Write-Log "Prévia: $_" }
 }
 $script:trailers = @{}
 $hoverTimer = New-Object Windows.Threading.DispatcherTimer
-$hoverTimer.Interval = [TimeSpan]::FromMilliseconds(600)
+$hoverTimer.Interval = [TimeSpan]::FromMilliseconds(1100)
 $hoverTimer.Add_Tick({ $hoverTimer.Stop(); Close-Preview; Show-Preview $script:hover })
 function Get-Hours($g) {
   $seg = [double]$g.seconds
@@ -415,8 +419,7 @@ function Start-Motion {
   Start-Loop $ui.Play ([Windows.UIElement]::OpacityProperty) 1 0.75 0.9
   if ($cfg.performance) { $ui.Bg.RenderTransform = $null; return }
   $zoom = New-Object Windows.Media.ScaleTransform(1, 1); $ui.Bg.RenderTransformOrigin = '0.5,0.5'; $ui.Bg.RenderTransform = $zoom
-  Start-Loop $zoom ([Windows.Media.ScaleTransform]::ScaleXProperty) 1 1.08 14
-  Start-Loop $zoom ([Windows.Media.ScaleTransform]::ScaleYProperty) 1 1.08 14
+  [Windows.Media.RenderOptions]::SetBitmapScalingMode($ui.Bg, 'LowQuality')
 }
 function Play-Riff($volume) {
   try {
