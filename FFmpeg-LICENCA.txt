@@ -1,0 +1,3 @@
+O ffmpeg.exe incluido e o FFmpeg (https://ffmpeg.org), distribuido sob a licenca GPL v3
+(https://www.gnu.org/licenses/gpl-3.0.html). Codigo-fonte: https://ffmpeg.org/download.html
+Binario obtido do pacote imageio-ffmpeg (https://github.com/imageio/imageio-ffmpeg).

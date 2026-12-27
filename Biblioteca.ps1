@@ -572,7 +572,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $ui.Opts; $menu.IsOpen = $true
 }
 
-$version = '2.3'
+$version = '2.5'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -580,7 +580,7 @@ function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -
 function Copy-Report {
   $errors = $Error | Select-Object -First 20 | ForEach-Object { "$_ (linha $($_.InvocationInfo.ScriptLineNumber))" }
   $log = Get-Content $logFile -Tail 30 -ErrorAction SilentlyContinue
-  $text = (@("GDV $version | $([Environment]::OSVersion.VersionString)", '--- log ---') + $log + '--- erros recentes ---' + $errors) -join "`r`n"
+  $text = (@("GDV $version | $([Environment]::OSVersion.VersionString)", '--- log ---') + $log + '--- Epic ---' + $script:epicReport + '--- erros recentes ---' + $errors) -join "`r`n"
   if ($env:USERNAME) { $text = $text -replace [regex]::Escape($env:USERNAME), 'USUARIO' }
   [Windows.Clipboard]::SetText($text)
   [System.Windows.MessageBox]::Show('Relatório copiado. Cole na conversa ou no GitHub.', 'GDV') | Out-Null
@@ -617,12 +617,43 @@ function Add-Found($name, $path) {
   }
 }
 $script:noExe = @{}
+$script:epicDirs = @(); $script:epicReport = @()
+function Test-Known($folder) { $script:epicDirs -contains ($folder -replace '/', '\').TrimEnd('\') }
+function Import-Epic {
+  $script:epicDirs = @(); $report = @()
+  $data = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Epic Games\EpicGamesLauncher' -ErrorAction SilentlyContinue).AppDataPath
+  $places = @("$env:ProgramData\Epic\EpicGamesLauncher\Data\Manifests", $(if ($data) { Join-Path $data 'Manifests' })) | Where-Object { $_ -and (Test-Path $_) } | ForEach-Object { $_.TrimEnd('\') } | Select-Object -Unique
+  foreach ($f in $places | ForEach-Object { Get-ChildItem "$_\*.item" -ErrorAction SilentlyContinue }) {
+    try {
+      $j = Get-Content $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+      $dlc = $j.AppCategories -contains 'addons' -or ($j.MainGameAppName -and $j.AppName -ne $j.MainGameAppName -and $j.AppCategories -notcontains 'games')
+      $url = "com.epicgames.launcher://apps/$($j.AppName)?action=launch&silent=true"
+      $why = if ($dlc) { 'complemento' } elseif ($j.bIsIncompleteInstall) { 'instalação incompleta' } elseif (@($cfg.ignored) -contains $url) { 'removido no GDV' } else { 'ok' }
+      $report += "manifesto: $($j.DisplayName) = $why"
+      if ($why -ne 'complemento') { $script:epicDirs += ($j.InstallLocation -replace '/', '\').TrimEnd('\') }
+      if ($why -eq 'ok') { Add-Found $j.DisplayName $url }
+    } catch { $report += "manifesto ilegível: $($f.Name)" }
+  }
+  $dat = "$env:ProgramData\Epic\UnrealEngineLauncher\LauncherInstalled.dat"
+  if (Test-Path $dat) {
+    foreach ($item in (Get-Content $dat -Raw -Encoding UTF8 | ConvertFrom-Json).InstallationList) {
+      $folder = ($item.InstallLocation -replace '/', '\').TrimEnd('\')
+      if ($item.AppName -like 'UE_*' -or -not $folder -or (Test-Known $folder) -or -not (Test-Path -LiteralPath $folder)) { continue }
+      $script:epicDirs += $folder
+      $name = Split-Path $folder -Leaf
+      $report += "lista da Epic: $name"
+      Add-Found $name "com.epicgames.launcher://apps/$($item.AppName)?action=launch&silent=true"
+    }
+  }
+  $script:epicReport = @("Epic: pastas de manifesto encontradas = $(@($places).Count)") + $report
+}
 function Import-Folders {
-  $roots = @($cfg.folders) + @('C:\Games', 'D:\Games', 'C:\Jogos', 'D:\Jogos') | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique
+  $roots = @($cfg.folders) + @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | ForEach-Object { foreach ($sub in 'Games', 'Jogos', 'Epic Games', 'Program Files\Epic Games') { "$($_.Root)$sub" } }) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique
   $skip = 'unins|setup|redist|dxsetup|crash|report|helper|updat|dotnet|UnityCrash|benchmark|easyanticheat'
   foreach ($root in $roots) {
     foreach ($folder in Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue) {
       $prefix = $folder.FullName + '\'
+      if ((Test-Known $folder.FullName) -or $folder.Name -match '^(Launcher|DirectXRedist|Epic Online Services|UE_.*)$') { continue }
       if ($script:noExe[$folder.FullName] -gt (Get-Date) -or ($games | Where-Object { $_.path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })) { continue }
       $exes = @(Get-ChildItem -LiteralPath $folder.FullName -Filter *.exe -Recurse -Depth 3 -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch $skip })
       $plain = $folder.Name -replace '\W', ''
@@ -634,12 +665,9 @@ function Import-Folders {
 function Import-Stores([switch]$Silent) {
   $old = @($games.ToArray())
   if (-not $Silent) { $cfg.ignored = @(); $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8 }
-  Import-Steam
-  Import-Folders
-  foreach ($f in Get-ChildItem "$env:ProgramData\Epic\EpicGamesLauncher\Data\Manifests\*.item" -ErrorAction SilentlyContinue) {
-    $j = Get-Content $f.FullName -Raw | ConvertFrom-Json
-    if (($j.AppName -eq $j.MainGameAppName -or ($j.AppCategories -contains 'games' -and $j.AppCategories -notcontains 'addons')) -and -not $j.bIsIncompleteInstall) { Add-Found $j.DisplayName "com.epicgames.launcher://apps/$($j.AppName)?action=launch&silent=true" }
-  }
+  try { Import-Steam } catch { Write-Log "Steam: $_" }
+  try { Import-Epic } catch { Write-Log "Epic: $_" }
+  try { Import-Folders } catch { Write-Log "Pastas: $_" }
   foreach ($k in Get-ChildItem 'HKLM:\SOFTWARE\WOW6432Node\GOG.com\Games' -ErrorAction SilentlyContinue) {
     $v = Get-ItemProperty $k.PSPath; Add-Found $v.gameName $v.exe
   }

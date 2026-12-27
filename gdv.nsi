@@ -18,6 +18,8 @@ RequestExecutionLevel user
 Section
   SetOutPath "$INSTDIR"
   File "GDV.exe"
+  File "ffmpeg.exe"
+  File "FFmpeg-LICENCA.txt"
   File "Rajdhani-Bold.ttf"
   File "OFL.txt"
   File "guitar.wav"
@@ -30,6 +32,8 @@ Section
 SectionEnd
 Section "Uninstall"
   Delete "$INSTDIR\GDV.exe"
+  Delete "$INSTDIR\ffmpeg.exe"
+  Delete "$INSTDIR\FFmpeg-LICENCA.txt"
   Delete "$INSTDIR\Rajdhani-Bold.ttf"
   Delete "$INSTDIR\OFL.txt"
   Delete "$INSTDIR\guitar.wav"
