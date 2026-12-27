@@ -69,7 +69,7 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
     <StackPanel VerticalAlignment="Bottom"><Image x:Name="Logo" Stretch="Uniform" MaxWidth="460" MaxHeight="120" HorizontalAlignment="Left" Margin="0,0,0,12"/>
     <Border x:Name="NameBar" Background="White" BorderBrush="#FF2A6D" BorderThickness="10,0,0,0" Padding="18,4,36,4" HorizontalAlignment="Left"><TextBlock x:Name="Name" Foreground="Black" FontSize="34" FontWeight="Bold" TextTrimming="CharacterEllipsis"/></Border></StackPanel>
     <StackPanel x:Name="VideoBox" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
-     <Border Width="500" Height="281" BorderBrush="#00F0FF" BorderThickness="2" Background="Black"><MediaElement x:Name="Video" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="UniformToFill"/></Border>
+     <Border Width="500" Height="281" BorderBrush="#00F0FF" BorderThickness="2" Background="Black"><MediaElement x:Name="Video" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform"/></Border>
      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
       <Button x:Name="VPause" Content="PAUSAR" FontSize="13" Margin="0,0,4,0"/><Button x:Name="VMute" FontSize="13" Margin="0,0,4,0"/><Button x:Name="VDown" Content="VOL −" FontSize="13" Margin="0,0,4,0"/><Button x:Name="VUp" Content="VOL +" FontSize="13" Margin="0"/>
      </StackPanel></StackPanel>
@@ -651,7 +651,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $ui.Opts; $menu.IsOpen = $true
 }
 
-$version = '2.7'
+$version = '2.8'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -911,20 +911,54 @@ function New-Overlay($g) {
   [void]$p.Children.Add($t)
   @{ window = $w; panel = $p; title = $t }
 }
+function New-Image($source, $width, $height) {
+  $i = New-Object Windows.Controls.Image; $i.Source = $source; $i.Stretch = 'Uniform'; $i.Width = $width; $i.Height = $height; $i
+}
 function Show-Details($g) {
-  $o = New-Overlay $g; $w = $o.window
-  $info = New-Object Windows.Controls.TextBlock; $info.Foreground = 'White'; $info.FontSize = 18; $info.Margin = '0,24'; $info.TextAlignment = 'Center'
+  Stop-Video; $videoTimer.Stop()
+  $w = New-Object Windows.Window
+  $w.WindowStyle = 'None'; $w.WindowState = 'Maximized'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.Background = $win.Background; $w.FontFamily = $win.FontFamily; $w.Foreground = 'White'
+  $box = New-Object Windows.Controls.Viewbox; $w.Content = $box
+  $canvas = New-Object Windows.Controls.Grid; $canvas.Width = 1920; $canvas.Height = 1080; $box.Child = $canvas
+  $bg = New-Image $ui.Bg.Source 1920 1080; $bg.Stretch = 'UniformToFill'; $bg.Opacity = 0.25; [void]$canvas.Children.Add($bg)
+  $main = New-Object Windows.Controls.StackPanel; $main.Orientation = 'Horizontal'; $main.HorizontalAlignment = 'Center'; $main.VerticalAlignment = 'Center'; [void]$canvas.Children.Add($main)
+  $left = New-Object Windows.Controls.StackPanel; [void]$main.Children.Add($left)
+  $logo = Get-Img (Find-Art $g 'logo') 800
+  if ($logo) { $head = New-Image $logo 600 180 } else { $head = New-Object Windows.Controls.TextBlock; $head.Text = $g.name; $head.FontSize = 56; $head.Height = 180 }
+  $head.HorizontalAlignment = 'Left'; [void]$left.Children.Add($head)
+  $frame = New-Object Windows.Controls.Border; $frame.Width = 1220; $frame.Height = 686; $frame.Background = 'Black'; $frame.BorderBrush = '#00F0FF'; $frame.BorderThickness = 2; $frame.Margin = '0,20,0,0'; [void]$left.Children.Add($frame)
+  $video = $null
+  $file = if ($cfg.video -and -not (Test-Converting)) { Get-VideoFile $g }
+  if ($file) {
+    $video = New-Object Windows.Controls.MediaElement; $video.LoadedBehavior = 'Manual'; $video.Stretch = 'Uniform'
+    $video.Source = [Uri]$file; $video.Volume = $cfg.videoVol / 100; $video.IsMuted = $cfg.videoMuted -or -not $cfg.sounds; $frame.Child = $video
+  } else { $frame.Child = New-Image (Get-Img (Find-Art $g 'hero') 1600) 1216 682 }
+  $right = New-Object Windows.Controls.StackPanel; $right.Width = 440; $right.Margin = '50,0,0,0'; $right.VerticalAlignment = 'Center'; [void]$main.Children.Add($right)
+  $cover = Get-Img (Find-Art $g 'cover') 600
+  if (-not $cover) { $cover = Get-Icon $g }
+  [void]$right.Children.Add((New-Image $cover 360 500))
+  $detailText = New-Object Windows.Controls.TextBlock; $detailText.FontSize = 24; $detailText.Margin = '0,20'; $detailText.TextAlignment = 'Center'
   $last = if ($g.last) { ([datetime]$g.last).ToString('dd/MM/yyyy HH:mm') } else { 'nunca pelo GDV' }
-  $info.Text = "$(Get-Platform $g)`nTempo jogado: $([Math]::Floor($g.seconds / 3600)) h $([Math]::Floor($g.seconds % 3600 / 60)) min`nÚltima vez: $last"
-  [void]$o.panel.Children.Add($info)
-  $row = New-Object Windows.Controls.StackPanel; $row.Orientation = 'Horizontal'; $row.HorizontalAlignment = 'Center'; [void]$o.panel.Children.Add($row)
-  foreach ($label in 'Jogar', 'Opções', 'Voltar') {
-    $x = New-Object Windows.Controls.Button; $x.Style = $win.FindResource([Windows.Controls.Button]); $x.Focusable = $true; $x.Content = $label; $x.MinWidth = 150
-    $x.Add_Click({ param($s, $e) $script:choice = $s.Content; $w.Close() }); [void]$row.Children.Add($x)
+  $detailText.Text = "$($g.name)`n$(Get-Platform $g)`nTempo jogado: $([Math]::Floor($g.seconds / 3600)) h $([Math]::Floor($g.seconds % 3600 / 60)) min`nÚltima vez: $last"
+  $detailText.TextWrapping = 'Wrap'; [void]$right.Children.Add($detailText)
+  $row = New-Object Windows.Controls.WrapPanel; $row.HorizontalAlignment = 'Center'; [void]$right.Children.Add($row)
+  $labels = @('Jogar'); if ($video) { $labels += 'Pausar', 'Som' }; $labels += 'Opções', 'Voltar'
+  $script:detailPaused = $false
+  foreach ($label in $labels) {
+    $x = New-Object Windows.Controls.Button; $x.Style = $win.FindResource([Windows.Controls.Button]); $x.Focusable = $true; $x.Content = $label; $x.FontSize = 22; $x.Margin = 6; $x.MinWidth = 130
+    if ($label -eq 'Jogar') { $x.MinWidth = 390; $x.Background = '#FCEE0A' }
+    $x.Add_Click({ param($s, $e)
+      if ($s.Content -in 'Pausar', 'Continuar') { $script:detailPaused = -not $script:detailPaused; if ($script:detailPaused) { $video.Pause(); $s.Content = 'Continuar' } else { $video.Play(); $s.Content = 'Pausar' } }
+      elseif ($s.Content -eq 'Som') { $video.IsMuted = -not $video.IsMuted }
+      else { $script:choice = $s.Content; $w.Close() }
+    }); [void]$row.Children.Add($x)
   }
   $w.Add_PreviewKeyDown({ param($s, $e) if ("$($e.Key)" -eq 'Escape') { $s.Close() } })
-  $w.Add_ContentRendered({ [void]$row.Children[0].Focus() })
+  $w.Add_ContentRendered({ [void]$row.Children[0].Focus(); if ($video) { $video.Play() } })
+  if ($cfg.anim) { Start-Anim $canvas ([Windows.UIElement]::OpacityProperty) 0 1 300 }
   $script:choice = ''; $script:dialog = $w; [void]$w.ShowDialog()
+  if ($video) { $video.Stop(); $video.Source = $null }
+  if ($script:choice -ne 'Jogar') { $videoTimer.Start() }
   $script:choice
 }
 function Show-Intro($g) {
