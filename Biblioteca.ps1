@@ -12,10 +12,11 @@ $script:games = New-Object System.Collections.ArrayList
 $script:i = 0
 $firstRun = -not (Test-Path $db)
 if (-not $firstRun) {
-  $data = Get-Content $db -Raw -Encoding UTF8 | ConvertFrom-Json
+  try { $data = Get-Content $db -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop }
+  catch { $data = Get-Content "$db.bak" -Raw -Encoding UTF8 -ErrorAction SilentlyContinue | ConvertFrom-Json }
   foreach ($g in @($data)) { if ($g) { [void]$games.Add($g) } }
 }
-function Save-Games { ConvertTo-Json -InputObject @($games.ToArray()) | Set-Content $db -Encoding UTF8 }
+function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; ConvertTo-Json -InputObject @($games.ToArray()) | Set-Content $db -Encoding UTF8 }
 
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -107,7 +108,7 @@ function Find-Art($g, $kind) {
     }
     if (-not $f -or -not (Test-Path $f)) {
       $f = Join-Path $dir "${id}_$file"
-      if (-not (Test-Path $f)) {
+      if (-not (Test-Path $f) -and (Test-Online)) {
         try { [Net.ServicePointManager]::SecurityProtocol = 'Tls12'; (New-Object Net.WebClient).DownloadFile("https://cdn.cloudflare.steamstatic.com/steam/apps/$id/$file", $f) }
         catch { Remove-Item $f -ErrorAction SilentlyContinue }
       }
@@ -340,10 +341,10 @@ function Get-GameProcs {
   Get-Process | Where-Object { $_.Path -and ($_.Path -eq $script:folder -or $_.Path.StartsWith($script:folder.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) }
 }
 
-function Show-Window { $win.Show(); $win.WindowState = 'Maximized'; $win.Topmost = $true; [void]$win.Activate(); $win.Topmost = $false }
+function Show-Window { $win.Show(); Set-WindowMode; $win.Topmost = $true; [void]$win.Activate(); $win.Topmost = $false }
 
 $cfgFile = Join-Path $dir 'config.json'
-$cfg = @{ kQuick = 'F1'; pQuick = 16384; size = 'Médio'; anim = $true; performance = $false; notify = $true; sgdbKey = ''; sounds = $true; pMenu = 32768; repo = ''; kLeft = 'Left'; kRight = 'Right'; kPlay = 'Return'; kHide = 'Escape'; kMenu = 'O'; kBack = 'B'; pLeft = 4; pRight = 8; pPlay = 4096; pHide = 8192; pBack = 48; fullscreen = $true; onLaunch = 'Esconder'; escHides = $true; confirmClose = $true; controller = $true; autoImport = $false; sort = 'Nome' }
+$cfg = @{ layout = 'Tela cheia'; scale = 100; details = $true; intro = $true; pinHash = ''; pinStart = $false; kQuick = 'F1'; pQuick = 16384; size = 'Médio'; anim = $true; performance = $false; notify = $true; sgdbKey = ''; sounds = $true; pMenu = 32768; repo = ''; kLeft = 'Left'; kRight = 'Right'; kPlay = 'Return'; kHide = 'Escape'; kMenu = 'O'; kBack = 'B'; pLeft = 4; pRight = 8; pPlay = 4096; pHide = 8192; pBack = 48; fullscreen = $true; onLaunch = 'Esconder'; escHides = $true; confirmClose = $true; controller = $true; autoImport = $false; sort = 'Nome' }
 if (Test-Path $cfgFile) { (Get-Content $cfgFile -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $cfg[$_.Name] = $_.Value } }
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
@@ -359,9 +360,21 @@ function Sort-Games {
 }
 
 function Set-WindowMode {
+  $area = [Windows.SystemParameters]::WorkArea
+  $compact = $cfg.layout -eq 'Barra inferior' -or $cfg.layout -eq 'Canto'
+  $f = [double]$cfg.scale / 100
+  if ($compact) { $f *= 0.6 }
   $win.WindowState = 'Normal'
-  $win.WindowStyle = if ($cfg.fullscreen) { 'None' } else { 'SingleBorderWindow' }
-  $win.WindowState = 'Maximized'
+  $win.WindowStyle = if ($cfg.layout -eq 'Janela') { 'SingleBorderWindow' } else { 'None' }
+  $win.Content.Children[3].LayoutTransform = New-Object Windows.Media.ScaleTransform($f, $f)
+  $ui.Logo.MaxHeight = if ($compact) { 70 } else { 240 }
+  $ui.Name.FontSize = if ($compact) { 30 } else { 60 }
+  $ui.Hint.Visibility = if ($compact) { 'Collapsed' } else { 'Visible' }
+  if ($compact) {
+    $win.Height = [Math]::Min($area.Height, 640 * $f)
+    $win.Width = if ($cfg.layout -eq 'Canto') { [Math]::Min($area.Width, 1400 * $f) } else { $area.Width }
+    $win.Left = $area.Right - $win.Width; $win.Top = $area.Bottom - $win.Height
+  } else { $win.WindowState = 'Maximized' }
 }
 
 function Add-MenuItem($menu, $text, $action) {
@@ -391,7 +404,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $ui.Opts; $menu.IsOpen = $true
 }
 
-$version = '1.5'
+$version = '1.6'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -409,6 +422,7 @@ function Test-Update([switch]$Manual, [switch]$Notify) {
   if ($Notify -and -not $cfg.notify) { return }
   $repo = ($cfg.repo -replace '^https?://github\.com/', '' -replace '\.git/?$', '').Trim().Trim('/')
   if (-not $repo) { if ($Manual) { [System.Windows.MessageBox]::Show('Informe o repositório (usuario/nome) e clique em Salvar primeiro.', 'GDV') | Out-Null }; return }
+  if (-not (Test-Online)) { if ($Manual) { [System.Windows.MessageBox]::Show('Sem internet. O GDV continua funcionando offline.', 'GDV') | Out-Null }; return }
   try {
     [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
     $r = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -TimeoutSec 5 -ErrorAction Stop
@@ -419,6 +433,7 @@ function Test-Update([switch]$Manual, [switch]$Notify) {
     if ([System.Windows.MessageBox]::Show("Versão $new disponível. Baixar e instalar agora?", 'GDV', 'YesNo') -ne 'Yes') { return }
     $file = Join-Path $env:TEMP 'GDV-Instalador.exe'
     (New-Object Net.WebClient).DownloadFile($asset.browser_download_url, $file)
+    if ($asset.digest -and ("sha256:$((Get-FileHash $file -Algorithm SHA256).Hash)" -ne $asset.digest)) { Remove-Item $file; throw 'O arquivo baixado não confere com o publicado.' }
     Start-Process $file
     $win.Close()
     $script:updating = $true
@@ -451,6 +466,7 @@ function Import-Stores {
   [System.Windows.MessageBox]::Show("Jogos novos: $($games.Count - $before)", 'GDV') | Out-Null
 }
 function Get-Art {
+  if (-not (Test-Online)) { [System.Windows.MessageBox]::Show('Sem internet.', 'GDV') | Out-Null; return }
   if (-not $cfg.sgdbKey) { [System.Windows.MessageBox]::Show('Informe a chave do SteamGridDB em Configurações.', 'GDV') | Out-Null; return }
   $g = $games[$script:i]; $api = 'https://www.steamgriddb.com/api/v2'; $head = @{ Authorization = "Bearer $($cfg.sgdbKey)" }
   try {
@@ -470,6 +486,7 @@ function Get-Art {
 }
 
 function Show-Settings {
+  if (-not (Test-Pin)) { return }
   $w = New-Object Windows.Window
   $w.Title = 'Configurações'; $w.Width = 460; $w.SizeToContent = 'Height'; $w.MaxHeight = [Windows.SystemParameters]::WorkArea.Height; $w.Owner = $win; $w.WindowStartupLocation = 'CenterOwner'; $w.Add_PreviewKeyDown({ param($s, $e) if ("$($e.Key)" -eq 'Escape') { $s.Close() } }); $w.Background = '#141B33'; $w.Foreground = 'White'; $w.FontSize = 14; $w.ResizeMode = 'NoResize'
   $p = New-Object Windows.Controls.StackPanel; $p.Margin = 20; $sv = New-Object Windows.Controls.ScrollViewer; $sv.VerticalScrollBarVisibility = 'Auto'; $sv.Content = $p; $w.Content = $sv
@@ -478,7 +495,16 @@ function Show-Settings {
   function New-Combo($items, $value) { $c = New-Object Windows.Controls.ComboBox; foreach ($x in $items) { [void]$c.Items.Add($x) }; $c.SelectedItem = $value; $c.Foreground = 'Black'; [void]$p.Children.Add($c); $c }
   New-Title 'Sistema'
   $boot = New-Check 'Iniciar junto com o Windows' (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).GDV
-  $full = New-Check 'Tela cheia' $cfg.fullscreen
+  New-Title 'Formato'
+  $layout = New-Combo @('Tela cheia','Janela','Barra inferior','Canto') $cfg.layout
+  New-Title 'Tamanho da interface (%)'
+  $zoomBox = New-Combo @(70,80,90,100,115,130,150) ([int]$cfg.scale)
+  $det = New-Check 'Mostrar a tela do jogo antes de abrir' $cfg.details
+  $intro = New-Check 'Animação ao abrir o jogo' $cfg.intro
+  New-Title 'Segurança: novo PIN (vazio mantém o atual)'
+  $pin = New-Object Windows.Controls.PasswordBox; [void]$p.Children.Add($pin)
+  $pinStart = New-Check 'Pedir PIN ao abrir o GDV' $cfg.pinStart
+  $noPin = New-Check 'Remover o PIN' $false
   $esc = New-Check 'Esc esconde a janela (desmarcado: fecha o app)' $cfg.escHides
   $pad = New-Check 'Usar controle' $cfg.controller
   New-Title 'Ao abrir um jogo'
@@ -512,7 +538,9 @@ function Show-Settings {
   $ok.Add_Click({ $w.DialogResult = $true }); [void]$p.Children.Add($ok)
   $script:dialog = $w
   if (-not $w.ShowDialog()) { return }
-  $cfg.fullscreen = $full.IsChecked; $cfg.escHides = $esc.IsChecked; $cfg.controller = $pad.IsChecked
+  $cfg.layout = $layout.SelectedItem; $cfg.scale = $zoomBox.SelectedItem; $cfg.details = $det.IsChecked; $cfg.intro = $intro.IsChecked; $cfg.pinStart = $pinStart.IsChecked
+  if ($noPin.IsChecked) { $cfg.pinHash = '' } elseif ($pin.Password) { $cfg.pinHash = Get-Hash $pin.Password }
+  $cfg.escHides = $esc.IsChecked; $cfg.controller = $pad.IsChecked
   $cfg.onLaunch = $launch.SelectedItem; $cfg.confirmClose = $conf.IsChecked; $cfg.autoImport = $imp.IsChecked; $cfg.sort = $sort.SelectedItem; $cfg.repo = $repoBox.Text; $cfg.sounds = $snd.IsChecked; $cfg.sgdbKey = $keyBox.Password; $cfg.size = $size.SelectedItem; $cfg.anim = $anim.IsChecked; $cfg.performance = $perf.IsChecked; $cfg.notify = $note.IsChecked
   $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8
   if ($boot.IsChecked) { Set-ItemProperty $runKey GDV ('"' + [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName + '"') }
@@ -520,7 +548,7 @@ function Show-Settings {
   Set-WindowMode; Sort-Games; Show-Games
 }
 
-function Start-Game {
+function Invoke-Launch {
   if (-not $games.Count) { return }
   $g = $games[$script:i]; $p = $g.path
   try {
@@ -546,6 +574,74 @@ function Stop-Game {
   foreach ($x in $procs) { if (-not $x.HasExited) { Stop-Process -Id $x.Id -Force -ErrorAction SilentlyContinue } }
   $ui.Stop.Visibility = 'Collapsed'
 }
+
+function New-Overlay($g) {
+  $w = New-Object Windows.Window
+  $w.WindowStyle = 'None'; $w.WindowState = 'Maximized'; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.Background = $win.Background
+  $grid = New-Object Windows.Controls.Grid; $w.Content = $grid
+  $bg = New-Object Windows.Controls.Image; $bg.Source = $ui.Bg.Source; $bg.Stretch = 'UniformToFill'; $bg.Opacity = 0.45; [void]$grid.Children.Add($bg)
+  $p = New-Object Windows.Controls.StackPanel; $p.VerticalAlignment = 'Center'; $p.HorizontalAlignment = 'Center'; [void]$grid.Children.Add($p)
+  $logo = Get-Img (Find-Art $g 'logo') 800
+  if ($logo) { $t = New-Object Windows.Controls.Image; $t.Source = $logo; $t.MaxWidth = 620; $t.MaxHeight = 280 }
+  else { $t = New-Object Windows.Controls.TextBlock; $t.Text = $g.name; $t.FontSize = 56; $t.Foreground = 'White'; $t.HorizontalAlignment = 'Center' }
+  [void]$p.Children.Add($t)
+  @{ window = $w; panel = $p; title = $t }
+}
+function Show-Details($g) {
+  $o = New-Overlay $g; $w = $o.window
+  $info = New-Object Windows.Controls.TextBlock; $info.Foreground = 'White'; $info.FontSize = 18; $info.Margin = '0,24'; $info.TextAlignment = 'Center'
+  $last = if ($g.last) { ([datetime]$g.last).ToString('dd/MM/yyyy HH:mm') } else { 'nunca pelo GDV' }
+  $info.Text = "$(Get-Platform $g)`nTempo jogado: $([Math]::Floor($g.seconds / 3600)) h $([Math]::Floor($g.seconds % 3600 / 60)) min`nÚltima vez: $last"
+  [void]$o.panel.Children.Add($info)
+  $row = New-Object Windows.Controls.StackPanel; $row.Orientation = 'Horizontal'; $row.HorizontalAlignment = 'Center'; [void]$o.panel.Children.Add($row)
+  foreach ($label in 'Jogar', 'Opções', 'Voltar') {
+    $x = New-Object Windows.Controls.Button; $x.Style = $win.FindResource([Windows.Controls.Button]); $x.Focusable = $true; $x.Content = $label; $x.MinWidth = 150
+    $x.Add_Click({ param($s, $e) $script:choice = $s.Content; $w.Close() }); [void]$row.Children.Add($x)
+  }
+  $w.Add_PreviewKeyDown({ param($s, $e) if ("$($e.Key)" -eq 'Escape') { $s.Close() } })
+  $w.Add_ContentRendered({ [void]$row.Children[0].Focus() })
+  $script:choice = ''; $script:dialog = $w; [void]$w.ShowDialog()
+  $script:choice
+}
+function Show-Intro($g) {
+  $o = New-Overlay $g; $w = $o.window
+  $zoom = New-Object Windows.Media.ScaleTransform(1, 1); $o.title.RenderTransformOrigin = '0.5,0.5'; $o.title.RenderTransform = $zoom
+  Start-Anim $zoom ([Windows.Media.ScaleTransform]::ScaleXProperty) 0.6 1.15 1500
+  Start-Anim $zoom ([Windows.Media.ScaleTransform]::ScaleYProperty) 0.6 1.15 1500
+  Start-Anim $o.panel ([Windows.UIElement]::OpacityProperty) 0 1 600
+  $end = New-Object Windows.Threading.DispatcherTimer; $end.Interval = [TimeSpan]::FromMilliseconds(1600); $end.Tag = $w
+  $end.Add_Tick({ param($s, $e) $s.Stop(); $s.Tag.Close() }); $end.Start()
+  [void]$w.ShowDialog()
+}
+function Start-Game {
+  if ($script:launching -or -not $games.Count -or -not (Test-Match $games[$script:i])) { return }
+  $script:launching = $true
+  try {
+    $g = $games[$script:i]
+    if ($cfg.details -and $win.IsVisible) {
+      $choice = Show-Details $g
+      if ($choice -eq 'Opções') { Show-GameMenu; return }
+      if ($choice -ne 'Jogar') { return }
+    }
+    if ($cfg.intro) { Show-Intro $g }
+    Invoke-Launch
+  } finally { $script:launching = $false }
+}
+
+# PIN
+function Get-Hash($text) { [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes("GDV:$text"))) }
+function Test-Pin {
+  if (-not $cfg.pinHash) { return $true }
+  $w = New-Object Windows.Window; $w.Title = 'Digite o PIN e pressione Enter'; $w.Width = 340; $w.SizeToContent = 'Height'; $w.WindowStartupLocation = 'CenterScreen'; $w.Topmost = $true
+  $box = New-Object Windows.Controls.PasswordBox; $box.Margin = 16; $box.FontSize = 24; $w.Content = $box
+  $box.Add_KeyDown({ param($s, $e) if ("$($e.Key)" -eq 'Return') { $w.DialogResult = $true } elseif ("$($e.Key)" -eq 'Escape') { $w.Close() } })
+  $w.Add_ContentRendered({ [void]$box.Focus() })
+  if (-not $w.ShowDialog()) { return $false }
+  if ((Get-Hash $box.Password) -eq $cfg.pinHash) { return $true }
+  Start-Sleep -Seconds 2
+  [System.Windows.MessageBox]::Show('PIN incorreto.', 'GDV') | Out-Null; return $false
+}
+function Test-Online { [Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable() }
 
 function Select-File($filter) {
   $d = New-Object Microsoft.Win32.OpenFileDialog
@@ -616,7 +712,7 @@ $ui.Ren.Add_Click({
   }
 })
 $ui.Del.Add_Click({
-  if ($games.Count -and [System.Windows.MessageBox]::Show("Remover $($games[$script:i].name) da biblioteca? O jogo continua instalado.", 'Remover', 'YesNo') -eq 'Yes') {
+  if ($games.Count -and (Test-Pin) -and [System.Windows.MessageBox]::Show("Remover $($games[$script:i].name) da biblioteca? O jogo continua instalado.", 'Remover', 'YesNo') -eq 'Yes') {
     $games.RemoveAt($script:i); Save-Games; Show-Games
   }
 })
@@ -709,10 +805,10 @@ $timer.Add_Tick({
   }
   if (-not $win.IsActive) { return }
   if ($new -band $cfg.pMenu) { Show-GameMenu; return }
-  if ($new -band $cfg.pQuick) { Show-Quick; return }
+  if ($new -band $cfg.pQuick) { [void]$win.Dispatcher.BeginInvoke([Action]{ Show-Quick }); return }
   if (($new -band $cfg.pLeft) -and ($b -band $cfg.pLeft) -eq $cfg.pLeft) { Move-Sel -1 }
   if (($new -band $cfg.pRight) -and ($b -band $cfg.pRight) -eq $cfg.pRight) { Move-Sel 1 }
-  if (($new -band $cfg.pPlay) -and ($b -band $cfg.pPlay) -eq $cfg.pPlay) { Start-Game }
+  if (($new -band $cfg.pPlay) -and ($b -band $cfg.pPlay) -eq $cfg.pPlay) { [void]$win.Dispatcher.BeginInvoke([Action]{ Start-Game }) }
   if (($new -band $cfg.pHide) -and ($b -band $cfg.pHide) -eq $cfg.pHide) { $win.Hide() }
 })
 
@@ -834,6 +930,7 @@ $tray.ContextMenu = New-Object System.Windows.Forms.ContextMenu
 $tray.Add_DoubleClick({ Show-Window })
 $win.Add_Closed({ $tray.Dispose(); $show.Dispose(); [Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown() })
 
+if ($cfg.pinStart -and -not (Test-Pin)) { $tray.Dispose(); return }
 if ($firstRun -or $cfg.autoImport) { Import-Steam }
 Set-WindowMode
 Sort-Games
