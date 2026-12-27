@@ -88,7 +88,7 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
    </Grid>
    <TextBlock x:Name="Hint" Grid.Row="3" HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="0.55" FontSize="14"/>
    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Left">
-    <Viewbox Width="50" Height="62" Margin="0,0,6,0" IsHitTestVisible="False"><Canvas Width="80" Height="100"><Ellipse Canvas.Left="24" Canvas.Top="66" Width="32" Height="32" Fill="#22386E"/><Ellipse Canvas.Left="6" Canvas.Top="6" Width="68" Height="66" Fill="#4B2E83"/><Ellipse Canvas.Left="13" Canvas.Top="22" Width="54" Height="48" Fill="#FFE0C2"/><Path Data="M12,38 Q18,10 44,14 Q64,16 68,40 Q50,36 42,26 Q32,38 12,38 Z" Fill="#4B2E83"/><Ellipse Canvas.Left="23" Canvas.Top="41" Width="10" Height="14" Fill="#1B1B2F"/><Ellipse Canvas.Left="47" Canvas.Top="41" Width="10" Height="14" Fill="#1B1B2F"/><Ellipse Canvas.Left="25" Canvas.Top="43" Width="4" Height="5" Fill="White"/><Ellipse Canvas.Left="49" Canvas.Top="43" Width="4" Height="5" Fill="White"/><Path Data="M35,60 Q40,65 45,60" Stroke="#A0453A" StrokeThickness="2"/><Path Data="M10,44 Q10,2 40,2 Q70,2 70,44" Stroke="#00F0FF" StrokeThickness="6"/><Ellipse Canvas.Left="3" Canvas.Top="34" Width="14" Height="22" Fill="#00F0FF"/><Ellipse Canvas.Left="63" Canvas.Top="34" Width="14" Height="22" Fill="#00F0FF"/><Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform><Canvas.Triggers><EventTrigger RoutedEvent="Loaded"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="0" To="-6" BeginTime="0:0:0" Duration="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever"/></Storyboard></BeginStoryboard></EventTrigger></Canvas.Triggers></Canvas></Viewbox><Viewbox Width="50" Height="62" Margin="0,0,6,0" IsHitTestVisible="False"><Canvas Width="80" Height="100"><Ellipse Canvas.Left="24" Canvas.Top="66" Width="32" Height="32" Fill="#FCEE0A"/><Ellipse Canvas.Left="6" Canvas.Top="6" Width="68" Height="66" Fill="#FF2A6D"/><Ellipse Canvas.Left="13" Canvas.Top="22" Width="54" Height="48" Fill="#FFE0C2"/><Path Data="M12,38 Q18,10 44,14 Q64,16 68,40 Q50,36 42,26 Q32,38 12,38 Z" Fill="#FF2A6D"/><Ellipse Canvas.Left="23" Canvas.Top="41" Width="10" Height="14" Fill="#1B1B2F"/><Ellipse Canvas.Left="47" Canvas.Top="41" Width="10" Height="14" Fill="#1B1B2F"/><Ellipse Canvas.Left="25" Canvas.Top="43" Width="4" Height="5" Fill="White"/><Ellipse Canvas.Left="49" Canvas.Top="43" Width="4" Height="5" Fill="White"/><Path Data="M35,60 Q40,65 45,60" Stroke="#A0453A" StrokeThickness="2"/><Polygon Points="10,28 14,0 34,12" Fill="#FF2A6D"/><Polygon Points="70,28 66,0 46,12" Fill="#FF2A6D"/><Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform><Canvas.Triggers><EventTrigger RoutedEvent="Loaded"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="0" To="-6" BeginTime="0:0:0.4" Duration="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever"/></Storyboard></BeginStoryboard></EventTrigger></Canvas.Triggers></Canvas></Viewbox><StackPanel x:Name="Bar" Orientation="Horizontal" Visibility="Collapsed"><Button x:Name="ViewBtn" Content="Modo de ver"/><Button x:Name="AddBtn" Content="Adicionar jogo"/><Button x:Name="Steam" Content="Importar jogos"/><Button x:Name="Config" Content="Configurações"/><Button x:Name="Binds" Content="Controles"/><Button x:Name="Update" Content="Atualizar GDV" Background="#00F0FF" Visibility="Collapsed"/><Button x:Name="Quick" Content="Menu rápido"/><Button x:Name="Quit" Content="Sair"/>
+    <Viewbox Width="50" Height="62" Margin="0,0,6,0" IsHitTestVisible="False"><Canvas Width="80" Height="100"><Ellipse Canvas.Left="24" Canvas.Top="66" Width="32" Height="32" Fill="#22386E"/><Ellipse Canvas.Left="6" Canvas.Top="6" Width="68" Height="66" Fill="#4B2E83"/><Ellipse Canvas.Left="13" Canvas.Top="22" Width="54" Height="48" Fill="#FFE0C2"/><Path Data="M12,38 Q18,10 44,14 Q64,16 68,40 Q50,36 42,26 Q32,38 12,38 Z" Fill="#4B2E83"/><Ellipse Canvas.Left="23" Canvas.Top="41" Width="10" Height="14" Fill="#1B1B2F"/><Ellipse Canvas.Left="47" Canvas.Top="41" Width="10" Height="14" Fill="#1B1B2F"/><Ellipse Canvas.Left="25" Canvas.Top="43" Width="4" Height="5" Fill="White"/><Ellipse Canvas.Left="49" Canvas.Top="43" Width="4" Height="5" Fill="White"/><Path Data="M35,60 Q40,65 45,60" Stroke="#A0453A" StrokeThickness="2"/><Path Data="M10,44 Q10,2 40,2 Q70,2 70,44" Stroke="#00F0FF" StrokeThickness="6"/><Ellipse Canvas.Left="3" Canvas.Top="34" Width="14" Height="22" Fill="#00F0FF"/><Ellipse Canvas.Left="63" Canvas.Top="34" Width="14" Height="22" Fill="#00F0FF"/><Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform><Canvas.Triggers><EventTrigger RoutedEvent="Loaded"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="0" To="-6" BeginTime="0:0:0" Duration="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever"/></Storyboard></BeginStoryboard></EventTrigger></Canvas.Triggers></Canvas></Viewbox><Viewbox Width="50" Height="62" Margin="0,0,6,0" IsHitTestVisible="False"><Canvas Width="80" Height="100"><Ellipse Canvas.Left="24" Canvas.Top="66" Width="32" Height="32" Fill="#FCEE0A"/><Ellipse Canvas.Left="6" Canvas.Top="6" Width="68" Height="66" Fill="#FF2A6D"/><Ellipse Canvas.Left="13" Canvas.Top="22" Width="54" Height="48" Fill="#FFE0C2"/><Path Data="M12,38 Q18,10 44,14 Q64,16 68,40 Q50,36 42,26 Q32,38 12,38 Z" Fill="#FF2A6D"/><Ellipse Canvas.Left="23" Canvas.Top="41" Width="10" Height="14" Fill="#1B1B2F"/><Ellipse Canvas.Left="47" Canvas.Top="41" Width="10" Height="14" Fill="#1B1B2F"/><Ellipse Canvas.Left="25" Canvas.Top="43" Width="4" Height="5" Fill="White"/><Ellipse Canvas.Left="49" Canvas.Top="43" Width="4" Height="5" Fill="White"/><Path Data="M35,60 Q40,65 45,60" Stroke="#A0453A" StrokeThickness="2"/><Polygon Points="10,28 14,0 34,12" Fill="#FF2A6D"/><Polygon Points="70,28 66,0 46,12" Fill="#FF2A6D"/><Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform><Canvas.Triggers><EventTrigger RoutedEvent="Loaded"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="0" To="-6" BeginTime="0:0:0.4" Duration="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever"/></Storyboard></BeginStoryboard></EventTrigger></Canvas.Triggers></Canvas></Viewbox><TextBlock x:Name="Horas" FontSize="18" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" Margin="10,0,0,0"/><StackPanel x:Name="Bar" Orientation="Horizontal" Visibility="Collapsed"><Button x:Name="ViewBtn" Content="Modo de ver"/><Button x:Name="AddBtn" Content="Adicionar jogo"/><Button x:Name="Steam" Content="Importar jogos"/><Button x:Name="Config" Content="Configurações"/><Button x:Name="Binds" Content="Controles"/><Button x:Name="Update" Content="Atualizar GDV" Background="#00F0FF" Visibility="Collapsed"/><Button x:Name="Quick" Content="Menu rápido"/><Button x:Name="Quit" Content="Sair"/>
    </StackPanel></StackPanel>
   </Grid>
  </Grid>
@@ -284,7 +284,7 @@ function Set-Theme($bmp) {
   }
   $dark = '{0:X2}{1:X2}{2:X2}' -f [int]($r * 0.25), [int]($gr * 0.25), [int]($bl * 0.25)
   $win.Background = "#$dark"
-  $win.Resources['Tema'] = New-Object Windows.Media.SolidColorBrush([Windows.Media.Color]::FromArgb(235, [int]($r * 0.45), [int]($gr * 0.45), [int]($bl * 0.45)))
+  $win.Resources['Tema'] = (New-Object Windows.Media.SolidColorBrush([Windows.Media.Color]::FromArgb(235, [int]($r * 0.45), [int]($gr * 0.45), [int]($bl * 0.45)))).psobject.BaseObject
   $ui.Side.Fill.GradientStops[0].Color = [Windows.Media.ColorConverter]::ConvertFromString("#E6$dark")
   $ui.Side.Fill.GradientStops[1].Color = [Windows.Media.ColorConverter]::ConvertFromString("#00$dark")
   $n = 0
@@ -370,8 +370,11 @@ function Close-Preview {
   $hoverTimer.Stop()
   if ($script:previa) { $script:previaView.Dispose(); $script:previa.Close(); $script:previa = $null }
 }
+function Select-Preview {
+  if ($games.Count -and $script:i -lt $ui.Row.Children.Count) { $script:hover = $ui.Row.Children[$script:i]; $hoverTimer.Stop(); $hoverTimer.Start() }
+}
 function Show-Preview($t) {
-  if (-not $script:web -or -not $t.IsMouseOver -or -not $win.IsActive -or $t.Tag -ge $games.Count) { return }
+  if (-not $script:web -or -not $win.IsVisible -or $win.WindowState -eq 'Minimized' -or -not $win.IsActive -or $script:launching -or ($script:menu -and $script:menu.IsOpen) -or $t.Tag -ge $games.Count) { return }
   $g = $games[$t.Tag]
   try {
     if (-not $script:trailers.ContainsKey($g.name)) {
@@ -379,7 +382,7 @@ function Show-Preview($t) {
       $script:trailers[$g.name] = if ($id) { (Invoke-RestMethod "https://store.steampowered.com/api/appdetails?appids=$id" -TimeoutSec 4)."$id".data.movies | Select-Object -First 1 }
     }
     $movie = $script:trailers[$g.name]
-    if (-not $movie.hls_h264 -or -not $t.IsMouseOver) { return }
+    if (-not $movie.hls_h264) { return }
     $nome = [Net.WebUtility]::HtmlEncode($g.name)
     $file = Join-Path $dir 'previa.html'
     Set-Content $file -Encoding UTF8 -Value "<!doctype html><meta charset=utf-8><body style='margin:0;background:#0b0f1a;color:white;font:bold 16px sans-serif;overflow:hidden'><div style='padding:10px'>$nome</div><video id=v autoplay muted loop playsinline style='width:100%'></video><script src='https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js'></script><script>const v=document.getElementById('v'),u='$($movie.hls_h264)';if(window.Hls&&Hls.isSupported()){const h=new Hls();h.loadSource(u);h.attachMedia(v)}else v.src=u</script>"
@@ -390,11 +393,11 @@ function Show-Preview($t) {
     $options.UserDataFolder = Join-Path $dir 'web'; $options.AdditionalBrowserArguments = '--autoplay-policy=no-user-gesture-required'
     $view.CreationProperties = $options
     $wrap = New-Object System.Windows.Forms.Integration.WindowsFormsHost; $wrap.Child = $view; $w.Content = $wrap
-    $dpi = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero).DpiX / 96
-    $p = $t.PointToScreen((New-Object Windows.Point(0, 0))); $x = $p.X / $dpi; $y = $p.Y / $dpi
+    $area = [Windows.SystemParameters]::WorkArea
+    $lado = $cfg.view -in 'Lista', 'Grade'
     $w.WindowStartupLocation = 'Manual'
-    $w.Left = if ($x -gt 460) { $x - 450 } else { $x + $t.ActualWidth + 40 }
-    $w.Top = [Math]::Max(0, [Math]::Min($y, [Windows.SystemParameters]::WorkArea.Bottom - 300))
+    $w.Left = $area.Left + $area.Width * $(if ($lado) { 0.05 } else { 0.6 })
+    $w.Top = $area.Top + $area.Height * $(if ($lado) { 0.2 } else { 0.48 })
     $script:previa = $w; $script:previaView = $view
     $w.Show()
     $view.Source = [Uri]$file
@@ -403,7 +406,18 @@ function Show-Preview($t) {
 $script:trailers = @{}
 $hoverTimer = New-Object Windows.Threading.DispatcherTimer
 $hoverTimer.Interval = [TimeSpan]::FromMilliseconds(600)
-$hoverTimer.Add_Tick({ $hoverTimer.Stop(); Show-Preview $script:hover })
+$hoverTimer.Add_Tick({ $hoverTimer.Stop(); Close-Preview; Show-Preview $script:hover })
+function Get-Hours($g) {
+  $seg = [double]$g.seconds
+  if ($steamRoot -and $g.path -match '^steam://rungameid/(\d+)') {
+    $id = $Matches[1]
+    if ($null -eq $script:vdf) { $script:vdf = @(Get-ChildItem (Join-Path $steamRoot 'userdata\*\config\localconfig.vdf') -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Raw -Encoding UTF8 }) }
+    foreach ($v in $script:vdf) {
+      if ($v -match "(?s)`"$id`"\s*\{.{0,800}?`"Playtime`"\s+`"(\d+)`"") { $seg = [Math]::Max($seg, [double]$Matches[1] * 60) }
+    }
+  }
+  "$([Math]::Floor($seg / 3600)) h $([Math]::Floor($seg % 3600 / 60)) min jogados"
+}
 function Show-Games {
   Close-Preview
   $script:lastMove = Get-Date; Stop-Video; $videoTimer.Stop(); $videoTimer.Start()
@@ -415,7 +429,7 @@ function Show-Games {
   $before = 0
   for ($k = 0; $k -lt $games.Count; $k++) {
     $g = $games[$k]; $sel = $k -eq $script:i
-    $key = "$($g.path)|$($g.name)|$($g.cover)"
+    $key = "$($g.path)|$($g.name)|$($g.cover)|$($g.seconds)"
     $t = $script:tiles[$key]
     if (-not $t) {
       $t = New-Object Windows.Controls.Border
@@ -432,12 +446,12 @@ function Show-Games {
       }
       $t.Child = $c
       if ($cfg.view -eq 'Lista') {
-        $c = New-Object Windows.Controls.TextBlock; $c.Text = $g.name; $c.FontSize = 20; $c.Margin = '14,0'; $c.VerticalAlignment = 'Center'; $c.Foreground = 'White'; $c.TextTrimming = 'CharacterEllipsis'
+        $c = New-Object Windows.Controls.TextBlock; $c.Text = "$($g.name)`n$(Get-Hours $g)"; $c.FontSize = 16; $c.Margin = '14,0'; $c.VerticalAlignment = 'Center'; $c.Foreground = 'White'; $c.TextTrimming = 'CharacterEllipsis'
         $t.Background = '#CC141B33'; $t.Child = $c
       }
       $t.Add_MouseLeftButtonDown({ param($s, $e) if ($e.ClickCount -ge 2) { if (-not $cfg.details) { Start-Game } } else { $script:i = $s.Tag; Show-Games; if ($cfg.details) { Start-Game } } })
       $t.Add_MouseEnter({ param($s, $e) $script:hover = $s; $hoverTimer.Stop(); $hoverTimer.Start() })
-      $t.Add_MouseLeave({ Close-Preview })
+      $t.Add_MouseLeave({ Close-Preview; Select-Preview })
       $t.Add_PreviewMouseDown({ Close-Preview })
       $script:tiles[$key] = $t
     }
@@ -448,7 +462,7 @@ function Show-Games {
     $t.Width = if ($sel) { $big } else { $base }; $t.Height = $t.Width * 1.5
     $t.Margin = '0,0,14,0'
     if ($cfg.view -eq 'Grade') { $t.Width = $base; $t.Height = $base * 1.5; $t.Margin = '0,0,14,14' }
-    if ($cfg.view -eq 'Lista') { $t.Width = 440; $t.Height = 46; $t.Margin = '0,0,0,6' }
+    if ($cfg.view -eq 'Lista') { $t.Width = 440; $t.Height = 54; $t.Margin = '0,0,0,6' }
     $t.BorderBrush = if ($sel) { '#00F0FF' } else { 'Transparent' }
     $t.Visibility = if (Test-Match $g) { 'Visible' } else { 'Collapsed' }
     if ((Test-Match $g) -and $k -lt $script:i) { $before++ }
@@ -489,6 +503,7 @@ function Show-Games {
     if (-not $hero) { $hero = $icon }
   }
   $ui.Icon.Source = $icon; $ui.Plat.Text = $plat
+  $win.FindName('Horas').Text = if ($games.Count) { "$($g.name)`n$(Get-Hours $g)" } else { '' }
   if ($plat -and $g.seconds) { $ui.Plat.Text = "$plat   •   $([Math]::Floor($g.seconds / 3600)) h $([Math]::Floor($g.seconds % 3600 / 60)) min jogados" }
   $ui.Badge.Visibility = if ($plat) { 'Visible' } else { 'Collapsed' }
   if ($plat) { $ui.Badge.Background = $platforms[$plat] }
@@ -496,6 +511,7 @@ function Show-Games {
   $ui.Bg.Source = $hero
   Set-Theme $hero
   if ($cfg.anim) { Start-Anim $ui.Bg ([Windows.UIElement]::OpacityProperty) 0 1 250 }
+  Select-Preview
 }
 
 function Show-Tabs {
@@ -684,7 +700,7 @@ function Add-MenuItem($menu, $text, $action) {
 
 function Show-GameMenu {
   if (-not $games.Count) { return }
-  $menu = New-Object Windows.Controls.ContextMenu; $menu.Resources['Tema'] = $win.Resources['Tema']; $menu.Style = $win.FindResource("Menu")
+  $menu = New-Object Windows.Controls.ContextMenu; $menu.Style = $win.FindResource("Menu")
   $fav = if ($games[$script:i].favorite) { 'Remover dos favoritos' } else { 'Adicionar aos favoritos' }
   Add-MenuItem $menu $fav { Set-Field $games[$script:i] 'favorite' (-not $games[$script:i].favorite); Sort-Games; Show-Games }
   Add-MenuItem $menu 'Opções de inicialização...' {
@@ -706,7 +722,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $win.FindName('MenuBtn'); $menu.IsOpen = $true
 }
 
-$version = '3.5'
+$version = '3.6'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -1111,6 +1127,7 @@ function Show-Intro($g) {
 function Start-Game {
   if ($script:launching -or -not $games.Count -or -not (Test-Match $games[$script:i])) { return }
   $script:launching = $true
+  Close-Preview
   try {
     $g = $games[$script:i]
     if ($cfg.details -and $win.IsVisible) {
@@ -1185,10 +1202,14 @@ $ui.Play.Add_Click({ Start-Game })
 $ui.AddBtn.Add_Click({ Add-Game })
 $ui.Steam.Add_Click({ Import-Stores })
 $ui.Stop.Add_Click({ Stop-Game })
+$win.Add_StateChanged({ Close-Preview })
+$win.Add_IsVisibleChanged({ Close-Preview })
+$win.Add_Activated({ Select-Preview })
 $win.FindName('Lupa').Add_MouseLeftButtonUp({ $win.FindName('SearchBox').Visibility = 'Visible'; $win.UpdateLayout(); [void]$ui.Search.Focus() })
 $ui.Search.Add_LostKeyboardFocus({ if (-not $ui.Search.Text) { $win.FindName('SearchBox').Visibility = 'Collapsed' } })
-$win.FindName('MenuBtn').Add_Click({
-  $menu = New-Object Windows.Controls.ContextMenu; $menu.Resources['Tema'] = $win.Resources['Tema']; $menu.Style = $win.FindResource('Menu')
+$win.FindName('MenuBtn').Add_Click({ try {
+  Close-Preview
+  $menu = New-Object Windows.Controls.ContextMenu; $menu.Style = $win.FindResource('Menu')
   if ($games.Count -and $ui.Plat.Text) { Add-MenuItem $menu $ui.Plat.Text {}; $menu.Items[0].IsEnabled = $false }
   $itens = @($ui.Play, $ui.Stop, $ui.Opts) + @($win.FindName('Bar').Children)
   foreach ($b in $itens) {
@@ -1199,7 +1220,7 @@ $win.FindName('MenuBtn').Add_Click({
     [void]$menu.Items.Add($m)
   }
   $script:menu = $menu; $menu.PlacementTarget = $win.FindName('MenuBtn'); $menu.IsOpen = $true
-})
+} catch { Write-Log "Menu: $_"; [System.Windows.MessageBox]::Show("Menu: $_") | Out-Null } })
 function Set-View {
   $lado = $cfg.view -in 'Lista', 'Grade'
   $ui.Row.Orientation = if ($cfg.view -eq 'Lista') { 'Vertical' } else { 'Horizontal' }
