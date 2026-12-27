@@ -21,9 +21,9 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="GDV" WindowStyle="None" WindowState="Maximized" Background="#07070D" Foreground="White" FontFamily="Bahnschrift, Segoe UI">
- <Window.Resources>
+ <Window.Resources><SolidColorBrush x:Key="Tema" Color="#CC1B2848"/>
   <Style TargetType="Button">
-   <Setter Property="Focusable" Value="False"/><Setter Property="Foreground" Value="Black"/><Setter Property="Background" Value="#F2F2F2"/><Setter Property="FontWeight" Value="Bold"/>
+   <Setter Property="Focusable" Value="False"/><Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="{DynamicResource Tema}"/><Setter Property="FontWeight" Value="Bold"/>
    <Setter Property="Margin" Value="0,0,12,0"/><Setter Property="FontSize" Value="16"/><Setter Property="Cursor" Value="Hand"/><Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
      <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="#00F0FF" BorderThickness="4,0,0,0" Padding="22,10" RenderTransformOrigin="0.5,0.5"><Border.RenderTransform><ScaleTransform x:Name="sc"/></Border.RenderTransform><ContentPresenter HorizontalAlignment="Center"/></Border>
@@ -35,7 +35,7 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
    </ControlTemplate></Setter.Value></Setter>
   </Style>
  <Style x:Key="Menu" TargetType="ContextMenu"><Setter Property="Foreground" Value="White"/><Setter Property="FontSize" Value="15"/>
-   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu"><Border Background="#F5141B33" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="12" Padding="6"><ItemsPresenter/></Border></ControlTemplate></Setter.Value></Setter></Style>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu"><Border Background="{DynamicResource Tema}" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="12" Padding="6"><ItemsPresenter/></Border></ControlTemplate></Setter.Value></Setter></Style>
   <Style x:Key="Item" TargetType="MenuItem"><Setter Property="Foreground" Value="White"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem"><Border x:Name="b" Background="Transparent" CornerRadius="8" Padding="16,9"><ContentPresenter ContentSource="Header"/></Border>
     <ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="b" Property="Background" Value="#33FFFFFF"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
@@ -284,6 +284,7 @@ function Set-Theme($bmp) {
   }
   $dark = '{0:X2}{1:X2}{2:X2}' -f [int]($r * 0.25), [int]($gr * 0.25), [int]($bl * 0.25)
   $win.Background = "#$dark"
+  $win.Resources['Tema'] = New-Object Windows.Media.SolidColorBrush([Windows.Media.Color]::FromArgb(235, [int]($r * 0.45), [int]($gr * 0.45), [int]($bl * 0.45)))
   $ui.Side.Fill.GradientStops[0].Color = [Windows.Media.ColorConverter]::ConvertFromString("#E6$dark")
   $ui.Side.Fill.GradientStops[1].Color = [Windows.Media.ColorConverter]::ConvertFromString("#00$dark")
   $n = 0
@@ -365,7 +366,46 @@ $ui.Video.Add_MediaFailed({ param($s, $e) Write-Log "Vídeo: $($e.ErrorException
 $win.Add_StateChanged({ if ($win.WindowState -eq 'Minimized') { Stop-Video } else { $videoTimer.Start() } })
 $win.Add_IsVisibleChanged({ if ($win.IsVisible) { $videoTimer.Start() } else { Stop-Video } })
 
+function Close-Preview {
+  $hoverTimer.Stop()
+  if ($script:previa) { $script:previaView.Dispose(); $script:previa.Close(); $script:previa = $null }
+}
+function Show-Preview($t) {
+  if (-not $script:web -or -not $t.IsMouseOver -or -not $win.IsActive -or $t.Tag -ge $games.Count) { return }
+  $g = $games[$t.Tag]
+  try {
+    if (-not $script:trailers.ContainsKey($g.name)) {
+      $id = Find-AppId $g
+      $script:trailers[$g.name] = if ($id) { (Invoke-RestMethod "https://store.steampowered.com/api/appdetails?appids=$id" -TimeoutSec 4)."$id".data.movies | Select-Object -First 1 }
+    }
+    $movie = $script:trailers[$g.name]
+    if (-not $movie.hls_h264 -or -not $t.IsMouseOver) { return }
+    $nome = [Net.WebUtility]::HtmlEncode($g.name)
+    $file = Join-Path $dir 'previa.html'
+    Set-Content $file -Encoding UTF8 -Value "<!doctype html><meta charset=utf-8><body style='margin:0;background:#0b0f1a;color:white;font:bold 16px sans-serif;overflow:hidden'><div style='padding:10px'>$nome</div><video id=v autoplay muted loop playsinline style='width:100%'></video><script src='https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js'></script><script>const v=document.getElementById('v'),u='$($movie.hls_h264)';if(window.Hls&&Hls.isSupported()){const h=new Hls();h.loadSource(u);h.attachMedia(v)}else v.src=u</script>"
+    $w = New-Object Windows.Window
+    $w.WindowStyle = 'None'; $w.ResizeMode = 'NoResize'; $w.ShowInTaskbar = $false; $w.ShowActivated = $false; $w.Owner = $win; $w.Width = 440; $w.Height = 290; $w.Background = '#0B0F1A'
+    $view = New-Object Microsoft.Web.WebView2.WinForms.WebView2
+    $options = New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
+    $options.UserDataFolder = Join-Path $dir 'web'; $options.AdditionalBrowserArguments = '--autoplay-policy=no-user-gesture-required'
+    $view.CreationProperties = $options
+    $wrap = New-Object System.Windows.Forms.Integration.WindowsFormsHost; $wrap.Child = $view; $w.Content = $wrap
+    $dpi = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero).DpiX / 96
+    $p = $t.PointToScreen((New-Object Windows.Point(0, 0))); $x = $p.X / $dpi; $y = $p.Y / $dpi
+    $w.WindowStartupLocation = 'Manual'
+    $w.Left = if ($x -gt 460) { $x - 450 } else { $x + $t.ActualWidth + 40 }
+    $w.Top = [Math]::Max(0, [Math]::Min($y, [Windows.SystemParameters]::WorkArea.Bottom - 300))
+    $script:previa = $w; $script:previaView = $view
+    $w.Show()
+    $view.Source = [Uri]$file
+  } catch { Write-Log "Prévia: $_" }
+}
+$script:trailers = @{}
+$hoverTimer = New-Object Windows.Threading.DispatcherTimer
+$hoverTimer.Interval = [TimeSpan]::FromMilliseconds(600)
+$hoverTimer.Add_Tick({ $hoverTimer.Stop(); Show-Preview $script:hover })
 function Show-Games {
+  Close-Preview
   $script:lastMove = Get-Date; Stop-Video; $videoTimer.Stop(); $videoTimer.Start()
   $ui.Row.Children.Clear()
   if ($script:i -ge $games.Count) { $script:i = [Math]::Max(0, $games.Count - 1) }
@@ -396,6 +436,9 @@ function Show-Games {
         $t.Background = '#CC141B33'; $t.Child = $c
       }
       $t.Add_MouseLeftButtonDown({ param($s, $e) if ($e.ClickCount -ge 2) { if (-not $cfg.details) { Start-Game } } else { $script:i = $s.Tag; Show-Games; if ($cfg.details) { Start-Game } } })
+      $t.Add_MouseEnter({ param($s, $e) $script:hover = $s; $hoverTimer.Stop(); $hoverTimer.Start() })
+      $t.Add_MouseLeave({ Close-Preview })
+      $t.Add_PreviewMouseDown({ Close-Preview })
       $script:tiles[$key] = $t
     }
     $base = @{ 'Pequeno' = 96; 'Médio' = 118; 'Grande' = 132 }[$cfg.size]
@@ -641,7 +684,7 @@ function Add-MenuItem($menu, $text, $action) {
 
 function Show-GameMenu {
   if (-not $games.Count) { return }
-  $menu = New-Object Windows.Controls.ContextMenu; $menu.Style = $win.FindResource("Menu")
+  $menu = New-Object Windows.Controls.ContextMenu; $menu.Resources['Tema'] = $win.Resources['Tema']; $menu.Style = $win.FindResource("Menu")
   $fav = if ($games[$script:i].favorite) { 'Remover dos favoritos' } else { 'Adicionar aos favoritos' }
   Add-MenuItem $menu $fav { Set-Field $games[$script:i] 'favorite' (-not $games[$script:i].favorite); Sort-Games; Show-Games }
   Add-MenuItem $menu 'Opções de inicialização...' {
@@ -663,7 +706,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $win.FindName('MenuBtn'); $menu.IsOpen = $true
 }
 
-$version = '3.4'
+$version = '3.5'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -1145,7 +1188,7 @@ $ui.Stop.Add_Click({ Stop-Game })
 $win.FindName('Lupa').Add_MouseLeftButtonUp({ $win.FindName('SearchBox').Visibility = 'Visible'; $win.UpdateLayout(); [void]$ui.Search.Focus() })
 $ui.Search.Add_LostKeyboardFocus({ if (-not $ui.Search.Text) { $win.FindName('SearchBox').Visibility = 'Collapsed' } })
 $win.FindName('MenuBtn').Add_Click({
-  $menu = New-Object Windows.Controls.ContextMenu; $menu.Style = $win.FindResource('Menu')
+  $menu = New-Object Windows.Controls.ContextMenu; $menu.Resources['Tema'] = $win.Resources['Tema']; $menu.Style = $win.FindResource('Menu')
   if ($games.Count -and $ui.Plat.Text) { Add-MenuItem $menu $ui.Plat.Text {}; $menu.Items[0].IsEnabled = $false }
   $itens = @($ui.Play, $ui.Stop, $ui.Opts) + @($win.FindName('Bar').Children)
   foreach ($b in $itens) {
