@@ -233,31 +233,46 @@ $script:tiles = @{}
 function Get-VideoFile($g) {
   if ($g.video -and (Test-Path -LiteralPath $g.video)) { return $g.video }
   $file = Join-Path $dir ("video_" + ($g.name -replace '[^\w]', '_') + '.mp4')
-  if (Test-Path $file) { if ((Get-Item $file).Length -gt 10000) { return $file }; return $null }
+  if ((Test-Path $file) -and (Get-Item $file).Length -gt 10000) { return $file }
   if ($script:tried[$g.name] -or -not (Test-Online)) { return $null }
+  $ffmpeg = (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue).Source
+  if (-not $ffmpeg) { $ffmpeg = Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Links\ffmpeg.exe", "$appDir\ffmpeg.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName }
+  if (-not $ffmpeg) {
+    if (-not $script:warned) { $script:warned = $true; Show-Toast 'Para ver os vídeos, instale o FFmpeg' }
+    return $null
+  }
   $script:tried[$g.name] = $true
   try {
     [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
     if ($g.path -match '^steam://rungameid/(\d+)') { $id = $Matches[1] }
     else {
-      $hit = (Invoke-RestMethod "https://store.steampowered.com/api/storesearch/?term=$([Uri]::EscapeDataString($g.name))&l=english&cc=us" -TimeoutSec 4).items | Select-Object -First 1
-      $id = $hit.id
+      $name = $g.name -replace '(?i)\s*[-:]?\s*\S+ edition$', ''
+      $id = ((Invoke-RestMethod "https://store.steampowered.com/api/storesearch/?term=$([Uri]::EscapeDataString($name))&l=english&cc=us" -TimeoutSec 4).items | Select-Object -First 1).id
     }
     $movie = (Invoke-RestMethod "https://store.steampowered.com/api/appdetails?appids=$id" -TimeoutSec 4)."$id".data.movies | Select-Object -First 1
-    if (-not $movie) { return $null }
-    $url = if ($movie.mp4.'480') { $movie.mp4.'480' } else { "https://cdn.cloudflare.steamstatic.com/steam/apps/$($movie.id)/microtrailer.mp4" }
-    $client = New-Object Net.WebClient
-    $client.DownloadFileAsync([Uri]($url -replace '^http:', 'https:'), $file)
-    $script:download = @{ client = $client; name = $g.name }
+    if (-not $movie.hls_h264) { Write-Log "Sem vídeo na Steam: $($g.name)"; return $null }
+    $part = "$file.part.mp4"
+    $arguments = "-y -loglevel error -i `"$($movie.hls_h264)`" -map 0:v:0 -t 30 -an -vf scale=640:-2 -c:v libx264 -preset veryfast -pix_fmt yuv420p `"$part`""
+    $proc = Start-Process $ffmpeg -ArgumentList $arguments -WindowStyle Hidden -PassThru
+    $null = $proc.Handle
+    $script:download = @{ proc = $proc; part = $part; file = $file; name = $g.name }
   } catch { Write-Log "Vídeo de $($g.name): $_" }
   $null
+}
+function Test-Converting {
+  $d = $script:download
+  if (-not $d) { return $false }
+  if (-not $d.proc.HasExited) { return $true }
+  if ($d.proc.ExitCode -eq 0) { Move-Item -LiteralPath $d.part $d.file -Force } else { Write-Log "FFmpeg falhou em $($d.name): código $($d.proc.ExitCode)"; Remove-Item -LiteralPath $d.part -ErrorAction SilentlyContinue }
+  $script:download = $null
+  $false
 }
 function Stop-Video { $ui.Video.Stop(); $ui.Video.Source = $null; $ui.VideoBox.Visibility = 'Collapsed' }
 function Play-Video {
   if (-not $cfg.video -or $cfg.performance -or -not $games.Count -or -not $win.IsVisible -or $win.WindowState -eq 'Minimized' -or $cfg.layout -in 'Barra inferior', 'Canto') { return }
-  if ($script:download -and $script:download.client.IsBusy) { $videoTimer.Start(); return }
+  if (Test-Converting) { $videoTimer.Start(); return }
   $file = Get-VideoFile $games[$script:i]
-  if ($script:download -and $script:download.client.IsBusy) { $videoTimer.Start(); return }
+  if (Test-Converting) { $videoTimer.Start(); return }
   if (-not $file) { return }
   $ui.VideoBox.Visibility = 'Visible'; $ui.Video.Source = [Uri]$file; $ui.Video.Play()
   if ($cfg.anim) { Start-Anim $ui.VideoBox ([Windows.UIElement]::OpacityProperty) 0 1 500 }
@@ -474,7 +489,7 @@ function Get-GameProcs {
 function Show-Window { $win.Show(); Set-WindowMode; $win.Topmost = $true; [void]$win.Activate(); $win.Topmost = $false }
 
 $cfgFile = Join-Path $dir 'config.json'
-$cfg = @{ video = $true; ignored = @(); volStart = 70; volNav = 60; res = 'Automática'; splash = $true; layout = 'Tela cheia'; scale = 100; details = $true; intro = $true; pinHash = ''; pinStart = $false; kQuick = 'F1'; pQuick = 16384; size = 'Médio'; anim = $true; performance = $false; notify = $true; sgdbKey = ''; sounds = $true; pMenu = 32768; repo = ''; kLeft = 'Left'; kRight = 'Right'; kPlay = 'Return'; kHide = 'Escape'; kMenu = 'O'; kBack = 'B'; pLeft = 4; pRight = 8; pPlay = 4096; pHide = 8192; pBack = 48; fullscreen = $true; onLaunch = 'Esconder'; escHides = $true; confirmClose = $true; controller = $true; autoImport = $true; sort = 'Nome' }
+$cfg = @{ folders = @(); video = $true; ignored = @(); volStart = 70; volNav = 60; res = 'Automática'; splash = $true; layout = 'Tela cheia'; scale = 100; details = $true; intro = $true; pinHash = ''; pinStart = $false; kQuick = 'F1'; pQuick = 16384; size = 'Médio'; anim = $true; performance = $false; notify = $true; sgdbKey = ''; sounds = $true; pMenu = 32768; repo = ''; kLeft = 'Left'; kRight = 'Right'; kPlay = 'Return'; kHide = 'Escape'; kMenu = 'O'; kBack = 'B'; pLeft = 4; pRight = 8; pPlay = 4096; pHide = 8192; pBack = 48; fullscreen = $true; onLaunch = 'Esconder'; escHides = $true; confirmClose = $true; controller = $true; autoImport = $true; sort = 'Nome' }
 if (Test-Path $cfgFile) { (Get-Content $cfgFile -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $cfg[$_.Name] = $_.Value } }
 if (-not $cfg.v17) { $cfg.onLaunch = 'Minimizar'; $cfg.v17 = $true }
 if (-not $cfg.v21) { $cfg.autoImport = $true; $cfg.v21 = $true }
@@ -557,7 +572,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $ui.Opts; $menu.IsOpen = $true
 }
 
-$version = '2.2'
+$version = '2.3'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -601,13 +616,29 @@ function Add-Found($name, $path) {
     [void]$games.Add([pscustomobject]@{ name = $name; path = $path; cover = '' })
   }
 }
+$script:noExe = @{}
+function Import-Folders {
+  $roots = @($cfg.folders) + @('C:\Games', 'D:\Games', 'C:\Jogos', 'D:\Jogos') | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique
+  $skip = 'unins|setup|redist|dxsetup|crash|report|helper|updat|dotnet|UnityCrash|benchmark|easyanticheat'
+  foreach ($root in $roots) {
+    foreach ($folder in Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue) {
+      $prefix = $folder.FullName + '\'
+      if ($script:noExe[$folder.FullName] -gt (Get-Date) -or ($games | Where-Object { $_.path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })) { continue }
+      $exes = @(Get-ChildItem -LiteralPath $folder.FullName -Filter *.exe -Recurse -Depth 3 -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch $skip })
+      $plain = $folder.Name -replace '\W', ''
+      $exe1 = $exes | Sort-Object @{ Expression = { ($_.BaseName -replace '\W', '') -eq $plain }; Descending = $true }, @{ Expression = 'Length'; Descending = $true } | Select-Object -First 1
+      if ($exe1) { Add-Found $folder.Name $exe1.FullName } else { $script:noExe[$folder.FullName] = (Get-Date).AddMinutes(10) }
+    }
+  }
+}
 function Import-Stores([switch]$Silent) {
   $old = @($games.ToArray())
   if (-not $Silent) { $cfg.ignored = @(); $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8 }
   Import-Steam
+  Import-Folders
   foreach ($f in Get-ChildItem "$env:ProgramData\Epic\EpicGamesLauncher\Data\Manifests\*.item" -ErrorAction SilentlyContinue) {
     $j = Get-Content $f.FullName -Raw | ConvertFrom-Json
-    if ($j.AppName -eq $j.MainGameAppName -and -not $j.bIsIncompleteInstall) { Add-Found $j.DisplayName "com.epicgames.launcher://apps/$($j.AppName)?action=launch&silent=true" }
+    if (($j.AppName -eq $j.MainGameAppName -or ($j.AppCategories -contains 'games' -and $j.AppCategories -notcontains 'addons')) -and -not $j.bIsIncompleteInstall) { Add-Found $j.DisplayName "com.epicgames.launcher://apps/$($j.AppName)?action=launch&silent=true" }
   }
   foreach ($k in Get-ChildItem 'HKLM:\SOFTWARE\WOW6432Node\GOG.com\Games' -ErrorAction SilentlyContinue) {
     $v = Get-ItemProperty $k.PSPath; Add-Found $v.gameName $v.exe
@@ -696,6 +727,17 @@ function Show-Settings {
   $note = New-Check 'Avisar quando houver atualização' $cfg.notify
   New-Title 'Chave do SteamGridDB (capas automáticas)'
   $keyBox = New-Object Windows.Controls.PasswordBox; $keyBox.Password = $cfg.sgdbKey; [void]$p.Children.Add($keyBox)
+  New-Title 'Pastas com jogos sem launcher'
+  $list = New-Object Windows.Controls.TextBlock; $list.TextWrapping = 'Wrap'; $list.Text = (@($cfg.folders) -join [Environment]::NewLine); [void]$p.Children.Add($list)
+  $addDir = New-Object Windows.Controls.Button; $addDir.Style = $win.FindResource([Windows.Controls.Button]); $addDir.Focusable = $true; $addDir.Content = 'Adicionar pasta de jogos'; $addDir.Margin = '0,6,0,0'
+  $addDir.Add_Click({
+    $pick = New-Object System.Windows.Forms.FolderBrowserDialog; $pick.Description = 'Escolha a pasta que contém uma subpasta para cada jogo'
+    if ($pick.ShowDialog() -eq 'OK') {
+      $cfg.folders = @(@($cfg.folders) + $pick.SelectedPath | Where-Object { $_ } | Select-Object -Unique)
+      $list.Text = $cfg.folders -join [Environment]::NewLine; $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8
+      Import-Stores -Silent
+    }
+  }); [void]$p.Children.Add($addDir)
   New-Title 'Abrir na Steam'
   $links = New-Object Windows.Controls.WrapPanel; [void]$p.Children.Add($links)
   $pages = [ordered]@{ 'Configurações'='steam://settings'; 'Downloads'='steam://open/downloads'; 'Amigos'='steam://open/friends'; 'Loja'='steam://store'; 'Biblioteca'='steam://open/games' }
@@ -1090,6 +1132,13 @@ $scan.Add_Tick({
   if ($cfg.autoImport) { try { Import-Stores -Silent } catch { Write-Log "Busca de jogos: $_" } }
 })
 $scan.Start()
+$win.AllowDrop = $true
+$win.Add_Drop({ param($s, $e)
+  foreach ($item in @($e.Data.GetData([Windows.DataFormats]::FileDrop))) {
+    if ($item -match '\.(exe|lnk|url|bat)$') { $cfg.ignored = @(@($cfg.ignored) | Where-Object { $_ -ne $item }); Add-Found ([IO.Path]::GetFileNameWithoutExtension($item)) $item }
+  }
+  Save-Games; Sort-Games; Show-Games; Show-Tabs
+})
 
 function Show-Quick {
   $w = New-Object Windows.Window
