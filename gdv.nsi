@@ -1,0 +1,36 @@
+Unicode true
+!include "MUI2.nsh"
+Name "GDV"
+OutFile "GDV-Instalador.exe"
+InstallDir "$LOCALAPPDATA\Programs\GDV"
+RequestExecutionLevel user
+!define MUI_ICON "gdv.ico"
+!define MUI_UNICON "gdv.ico"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\GDV.exe"
+!define UN "Software\Microsoft\Windows\CurrentVersion\Uninstall\GDV"
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "PortugueseBR"
+Section
+  SetOutPath "$INSTDIR"
+  File "GDV.exe"
+  WriteUninstaller "$INSTDIR\Desinstalar.exe"
+  CreateShortcut "$DESKTOP\GDV.lnk" "$INSTDIR\GDV.exe"
+  CreateShortcut "$SMPROGRAMS\GDV.lnk" "$INSTDIR\GDV.exe"
+  WriteRegStr HKCU "${UN}" "DisplayName" "GDV"
+  WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\GDV.exe"
+  WriteRegStr HKCU "${UN}" "UninstallString" '"$INSTDIR\Desinstalar.exe"'
+SectionEnd
+Section "Uninstall"
+  Delete "$INSTDIR\GDV.exe"
+  Delete "$INSTDIR\Desinstalar.exe"
+  RMDir "$INSTDIR"
+  Delete "$DESKTOP\GDV.lnk"
+  Delete "$SMPROGRAMS\GDV.lnk"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "GDV"
+  DeleteRegKey HKCU "${UN}"
+SectionEnd
