@@ -246,6 +246,7 @@ $refresh.Add_Tick({
   if ($sync.changed -eq $script:applied -or -not $win.IsActive -or ($script:dialog -and $script:dialog.IsVisible) -or ($script:menu -and $script:menu.IsOpen)) { return }
   if ((((Get-Date) - $script:lastApply).TotalSeconds -lt 20 -and $sync.queue.Count) -or ((Get-Date) - $script:lastMove).TotalSeconds -lt 3) { return }
   $script:applied = $sync.changed
+  $script:shown = @{}
   foreach ($k in @($script:art.Keys)) { if ($k -notlike 'icon *' -and -not ($script:art[$k] -and (Test-Path -LiteralPath $script:art[$k]))) { $script:art.Remove($k) } }
   foreach ($k in @($script:tiles.Keys)) { if ($script:tiles[$k].Background -isnot [Windows.Media.ImageBrush]) { $script:tiles.Remove($k) } }
   $script:lastApply = Get-Date; Show-Games

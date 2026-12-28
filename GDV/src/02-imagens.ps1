@@ -1,10 +1,25 @@
+# guarda o logo e o fundo de cada jogo, para procurar so uma vez
+$script:shown = @{}
+function Get-ShownArt($g) {
+  $key = "$($g.path)|$($g.name)|$($g.cover)|$($g.logo)|$($g.hero)"
+  if (-not $script:shown.ContainsKey($key)) {
+    $t = [Diagnostics.Stopwatch]::StartNew()
+    $logoPath = Find-Art $g 'logo'; $a = $t.ElapsedMilliseconds
+    $logo = Get-Img $logoPath 800; $b = $t.ElapsedMilliseconds
+    $heroPath = Find-Art $g 'hero'; $c = $t.ElapsedMilliseconds
+    $hero = Get-Img $heroPath 1600
+    if (-not $hero) { $hero = Get-Img (Find-Art $g 'cover') 1920 }
+    if ($t.ElapsedMilliseconds -gt 300) { Write-Log "Detalhe das imagens ($($g.name)): achar logo $a; abrir logo $b; achar fundo $c; fim $($t.ElapsedMilliseconds) | logo=$logoPath | fundo=$heroPath" }
+    $script:shown[$key] = @{ logo = $logo; hero = $hero }
+  }
+  $script:shown[$key]
+}
 function Show-Art {
   $script:action = 'carregar imagens'; $clock = [Diagnostics.Stopwatch]::StartNew(); $steps = ''
   $logo = $null; $hero = $null
   if ($games.Count) {
     $g = $games[$script:i]
-    $logo = Get-Img (Find-Art $g 'logo') 800
-    $hero = Get-Img (Find-Art $g 'hero') 1600
+    $found = Get-ShownArt $g; $logo = $found.logo; $hero = $found.hero
     $ui.Name.Text = $g.name
   } else { $ui.Name.Text = 'Adicione seu primeiro jogo' }
   $steps += "imagens $($clock.ElapsedMilliseconds); "
@@ -19,7 +34,6 @@ function Show-Art {
   $icon = $null; $plat = $null
   if ($games.Count) {
     $icon = Get-Icon $g; $plat = Get-Platform $g
-    if (-not $hero) { $hero = Get-Img (Find-Art $g 'cover') 1920 }
     if (-not $hero) { $hero = $icon }
   }
   $ui.Icon.Source = $icon; $ui.Plat.Text = $plat
