@@ -33,7 +33,7 @@ Section
   CreateShortcut "$DESKTOP\GDV.lnk" "$INSTDIR\GDV.exe"
   CreateShortcut "$SMPROGRAMS\GDV.lnk" "$INSTDIR\GDV.exe"
   WriteRegStr HKCU "${UN}" "DisplayName" "GDV"
-  WriteRegStr HKCU "${UN}" "DisplayVersion" "5.6"
+  WriteRegStr HKCU "${UN}" "DisplayVersion" "5.7"
   WriteRegStr HKCU "${UN}" "Publisher" "Taisonpk"
   WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\GDV.exe"
   WriteRegStr HKCU "${UN}" "UninstallString" '"$INSTDIR\Desinstalar.exe"'
