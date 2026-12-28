@@ -15,7 +15,10 @@ function Show-Toast($text) {
   $end.Add_Tick({ param($s, $e) $s.Stop(); $s.Tag.Close() }); $end.Start()
 }
 
+$script:beat = Get-Date
 $timer.Add_Tick({
+  $gap = ((Get-Date) - $script:beat).TotalMilliseconds; $script:beat = Get-Date
+  if ($gap -gt 700 -and $win.IsActive -and -not ($script:dialog -and $script:dialog.IsVisible)) { Write-Log "Travada de $([int]$gap) ms. Última ação: $script:action" }
   $vk = [Windows.Input.KeyInterop]::VirtualKeyFromKey([Windows.Input.Key]$cfg.kBack)
   if ($show.WaitOne(0) -or (([Win]::GetAsyncKeyState(0x11) -band 0x8000) -and ([Win]::GetAsyncKeyState(0x12) -band 0x8000) -and ([Win]::GetAsyncKeyState($vk) -band 0x8000))) { Show-Window }
   if (($script:ticks++ % 20) -eq 0 -and $win.IsVisible) {
@@ -121,7 +124,8 @@ $slow.Start()
 function Watch-Game {
   if (-not $script:runningGame) { return }
   if (@(Get-GameProcs).Count) { $script:seen = $true; $script:gone = 0; return }
-  if (-not $script:seen -or ++$script:gone -lt 2) { return }
+  if (-not $script:seen) { if (((Get-Date) - $script:started).TotalMinutes -ge 4) { $script:runningGame = $null }; return }
+  if (++$script:gone -lt 2) { return }
   $g = $script:runningGame; $script:runningGame = $null
   $ui.Stop.Visibility = 'Collapsed'; Show-Window
   if ($script:byUser) { return }
@@ -151,22 +155,12 @@ $scan.Add_Tick({
   if (($script:dialog -and $script:dialog.IsVisible) -or ($script:menu -and $script:menu.IsOpen)) { return }
   $scan.Interval = [TimeSpan]::FromSeconds(45)
   if ($cfg.autoImport) { $stamp = Get-StoreStamp
-    if ($stamp -ne $script:stamp -or ((Get-Date) - $script:fullScan).TotalMinutes -ge 10) {
+    if (($stamp -ne $script:stamp -and ((Get-Date) - $script:fullScan).TotalMinutes -ge 3) -or ((Get-Date) - $script:fullScan).TotalMinutes -ge 10) {
       $script:stamp = $stamp; $script:fullScan = Get-Date
       try { Import-Stores -Silent } catch { Write-Log "Busca de jogos: $_" }
     } }
 })
 $scan.Start()
-$prefetch = New-Object Windows.Threading.DispatcherTimer
-$prefetch.Interval = [TimeSpan]::FromSeconds(5)
-$prefetch.Add_Tick({
-  if (-not $cfg.video -or -not $win.IsVisible -or $win.WindowState -eq 'Minimized' -or ((Get-Date) - $script:lastMove).TotalSeconds -lt 15 -or (Test-Converting)) { return }
-  foreach ($g in @($games.ToArray())) {
-    if ($script:tried[$g.name] -or (Test-Path (Join-Path $dir ("video3_" + ($g.name -replace '[^\w]', '_') + '.mp4')))) { continue }
-    [void](Get-VideoFile $g); return
-  }
-})
-$prefetch.Start()
 $win.AllowDrop = $true
 $win.Add_Drop({ param($s, $e)
   foreach ($item in @($e.Data.GetData([Windows.DataFormats]::FileDrop))) {
@@ -306,6 +300,6 @@ function Set-Tabs($window, $panel) {
 
 Start-Entrance
 Start-Anim $win.Content ([Windows.UIElement]::OpacityProperty) 0 1 600
-[Windows.Threading.Dispatcher]::CurrentDispatcher.add_UnhandledException({ param($s, $e) Write-Log $e.Exception; $e.Handled = $true })
+[Windows.Threading.Dispatcher]::CurrentDispatcher.add_UnhandledException({ param($s, $e) Write-Log "Erro: $($e.Exception.Message) | $(($e.Exception.StackTrace -split "`n" | Select-Object -First 2) -join ' ')"; $e.Handled = $true })
 if ($script:updating) { return }
 [Windows.Threading.Dispatcher]::Run()

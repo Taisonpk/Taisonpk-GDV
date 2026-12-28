@@ -17,12 +17,15 @@ RequestExecutionLevel user
 !insertmacro MUI_LANGUAGE "PortugueseBR"
 Section
   SetOutPath "$INSTDIR"
+  ; fecha o GDV aberto antes de substituir os arquivos
+  nsExec::Exec 'taskkill /F /IM GDV.exe'
+  Sleep 800
+  Delete "$INSTDIR\ffmpeg.exe"
+  Delete "$INSTDIR\FFmpeg-LICENCA.txt"
   File "GDV.exe"
   File "WebView2Loader.dll"
   File "Microsoft.Web.WebView2.WinForms.dll"
   File "Microsoft.Web.WebView2.Core.dll"
-  File "ffmpeg.exe"
-  File "FFmpeg-LICENCA.txt"
   File "Rajdhani-Bold.ttf"
   File "OFL.txt"
   File "guitar.wav"
@@ -30,6 +33,8 @@ Section
   CreateShortcut "$DESKTOP\GDV.lnk" "$INSTDIR\GDV.exe"
   CreateShortcut "$SMPROGRAMS\GDV.lnk" "$INSTDIR\GDV.exe"
   WriteRegStr HKCU "${UN}" "DisplayName" "GDV"
+  WriteRegStr HKCU "${UN}" "DisplayVersion" "5.2"
+  WriteRegStr HKCU "${UN}" "Publisher" "Taisonpk"
   WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\GDV.exe"
   WriteRegStr HKCU "${UN}" "UninstallString" '"$INSTDIR\Desinstalar.exe"'
 SectionEnd

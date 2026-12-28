@@ -1,3 +1,46 @@
+function Show-Art {
+  $script:action = 'carregar imagens'; $clock = [Diagnostics.Stopwatch]::StartNew(); $steps = ''
+  $logo = $null; $hero = $null
+  if ($games.Count) {
+    $g = $games[$script:i]
+    $logo = Get-Img (Find-Art $g 'logo') 800
+    $hero = Get-Img (Find-Art $g 'hero') 1600
+    $ui.Name.Text = $g.name
+  } else { $ui.Name.Text = 'Adicione seu primeiro jogo' }
+  $steps += "imagens $($clock.ElapsedMilliseconds); "
+  $ui.Logo.Source = $logo
+  if ($cfg.anim) { Start-Slide $ui.Logo 0 30 300 0; Start-Slide $ui.Badge -40 0 300 80 }
+  $ui.Hint.Text = "$($cfg.kLeft) / $($cfg.kRight)  escolher     $($cfg.kPlay)  jogar     $($cfg.kMenu)  opções     Ctrl+Alt+$($cfg.kBack)  voltar"
+  $ui.Count.Text = if ($games.Count -eq 1) { '1 jogo' } else { "$($games.Count) jogos" }
+  if ($cfg.anim) {
+    $slide = New-Object Windows.Media.TranslateTransform; $ui.NameBar.RenderTransform = $slide
+    Start-Anim $slide ([Windows.Media.TranslateTransform]::XProperty) -80 0 180
+  }
+  $icon = $null; $plat = $null
+  if ($games.Count) {
+    $icon = Get-Icon $g; $plat = Get-Platform $g
+    if (-not $hero) { $hero = Get-Img (Find-Art $g 'cover') 1920 }
+    if (-not $hero) { $hero = $icon }
+  }
+  $ui.Icon.Source = $icon; $ui.Plat.Text = $plat
+  $steps += "icone $($clock.ElapsedMilliseconds); "
+  $win.FindName('Horas').Text = if ($games.Count) { "$($g.name)`n$(Get-Hours $g)" } else { '' }
+  if ($plat -and $g.seconds) { $ui.Plat.Text = "$plat   •   $([Math]::Floor($g.seconds / 3600)) h $([Math]::Floor($g.seconds % 3600 / 60)) min jogados" }
+  $steps += "horas $($clock.ElapsedMilliseconds); "
+  $ui.Badge.Visibility = if ($plat) { 'Visible' } else { 'Collapsed' }
+  if ($plat) { $ui.Badge.Background = $platforms[$plat] }
+  $steps += "selo $($clock.ElapsedMilliseconds); "
+  if ($cfg.performance) { $hero = $null }
+  $ui.Bg.Source = $hero
+  $steps += "fundo $($clock.ElapsedMilliseconds); "
+  Set-Theme $hero
+  $steps += "cor $($clock.ElapsedMilliseconds)"
+  if ($cfg.anim) { Start-Anim $ui.Bg ([Windows.UIElement]::OpacityProperty) 0 1 250 }
+  if ($clock.ElapsedMilliseconds -gt 300) { Write-Log "Lento: imagens ($($games[$script:i].name)), ms acumulados: $steps" }
+}
+$artTimer = New-Object Windows.Threading.DispatcherTimer
+$artTimer.Interval = [TimeSpan]::FromMilliseconds(220)
+$artTimer.Add_Tick({ $artTimer.Stop(); Show-Art })
 function Get-Img($path, $width) {
   $key = "$path|$width"
   if ($script:imgs.ContainsKey($key)) { return $script:imgs[$key] }
@@ -147,6 +190,8 @@ function Set-Theme($bmp) {
     $script:colors[$bmp] = @($r, $gr, $bl)
   }
   $dark = '{0:X2}{1:X2}{2:X2}' -f [int]($r * 0.25), [int]($gr * 0.25), [int]($bl * 0.25)
+  if ($dark -eq $script:lastDark) { return }
+  $script:lastDark = $dark
   $win.Background = "#$dark"
   $win.Resources['Tema'] = (New-Object Windows.Media.SolidColorBrush([Windows.Media.Color]::FromArgb(235, [int]($r * 0.45), [int]($gr * 0.45), [int]($bl * 0.45)))).psobject.BaseObject
   $ui.Side.Fill.GradientStops[0].Color = [Windows.Media.ColorConverter]::ConvertFromString("#E6$dark")
@@ -161,130 +206,29 @@ function Start-Anim($el, $prop, $from, $to, $ms) {
 }
 
 $script:tiles = @{}
-function Get-VideoFile($g) {
-  if ($g.video -and (Test-Path -LiteralPath $g.video)) { return $g.video }
-  $file = Join-Path $dir ("video3_" + ($g.name -replace '[^\w]', '_') + '.mp4')
-  if ((Test-Path $file) -and (Get-Item $file).Length -gt 10000) { return $file }
-  if ($script:tried[$g.name] -or -not (Test-Online)) { return $null }
-  $ffmpeg = (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue).Source
-  if (-not $ffmpeg) { $ffmpeg = Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Links\ffmpeg.exe", "$appDir\ffmpeg.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName }
-  if (-not $ffmpeg) {
-    if (-not $script:warned) { $script:warned = $true; Show-Toast 'Para ver os vídeos, instale o FFmpeg' }
-    return $null
-  }
-  $script:tried[$g.name] = $true
-  try {
-    [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
-    $id = Find-AppId $g
-    if (-not $id) { return $null }
-    $movie = (Invoke-RestMethod "https://store.steampowered.com/api/appdetails?appids=$id" -TimeoutSec 4)."$id".data.movies | Select-Object -First 1
-    if (-not $movie.hls_h264) { Write-Log "Sem vídeo na Steam: $($g.name)"; return $null }
-    $part = "$file.part.mp4"
-    $arguments = "-y -loglevel error -i `"$($movie.hls_h264)`" -map 0:v:0 -map 0:a:0? -c:v copy -c:a aac -b:a 128k `"$part`""
-    $proc = Start-Process $ffmpeg -ArgumentList $arguments -WindowStyle Hidden -PassThru
-    $null = $proc.Handle
-    $script:download = @{ proc = $proc; part = $part; file = $file; name = $g.name }
-  } catch { Write-Log "Vídeo de $($g.name): $_" }
-  $null
-}
-function Test-Converting {
-  $d = $script:download
-  if (-not $d) { return $false }
-  if (-not $d.proc.HasExited) { return $true }
-  if ($d.proc.ExitCode -eq 0) { Move-Item -LiteralPath $d.part $d.file -Force } else { Write-Log "FFmpeg falhou em $($d.name): código $($d.proc.ExitCode)"; Remove-Item -LiteralPath $d.part -ErrorAction SilentlyContinue }
-  $script:download = $null
-  $false
-}
-function Stop-Video { $ui.Video.Stop(); $ui.Video.Source = $null; $ui.VideoBox.Visibility = 'Collapsed' }
-function Set-VideoSound {
-  $ui.Video.Volume = $cfg.videoVol / 100
-  $ui.Video.IsMuted = $cfg.videoMuted -or -not $cfg.sounds
-  $ui.VMute.Content = if ($cfg.videoMuted) { 'ATIVAR SOM' } else { "MUDO ($($cfg.videoVol)%)" }
-  $ui.VPause.Content = if ($script:paused) { 'CONTINUAR' } else { 'PAUSAR' }
-}
-function Change-VideoSound($step) {
-  if ($step) { $cfg.videoVol = [Math]::Max(0, [Math]::Min(100, $cfg.videoVol + $step)); $cfg.videoMuted = $false } else { $cfg.videoMuted = -not $cfg.videoMuted }
-  $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8
-  Set-VideoSound
-}
-$ui.VPause.Add_Click({ if ($script:ended) { $script:ended = $false; $script:paused = $false; $ui.Video.Position = [TimeSpan]::Zero; $ui.Video.Play(); Set-VideoSound; return }; $script:paused = -not $script:paused; if ($script:paused) { $ui.Video.Pause() } else { $ui.Video.Play() }; Set-VideoSound })
-$ui.VMute.Add_Click({ Change-VideoSound 0 })
-$ui.VDown.Add_Click({ Change-VideoSound -10 })
-$ui.VUp.Add_Click({ Change-VideoSound 10 })
-function Play-Video {
-  if (-not $cfg.video -or $cfg.performance -or -not $games.Count -or -not $win.IsVisible -or $win.WindowState -eq 'Minimized' -or $cfg.layout -in 'Barra inferior', 'Canto' -or $cfg.view -in 'Lista', 'Grade') { return }
-  if (Test-Converting) { $videoTimer.Start(); return }
-  $file = Get-VideoFile $games[$script:i]
-  if (Test-Converting) { $videoTimer.Start(); return }
-  if (-not $file) { return }
-  $ui.VideoBox.Visibility = 'Visible'; $ui.Video.Source = [Uri]$file; $script:paused = $false; $script:ended = $false; Set-VideoSound; $ui.Video.Play()
-  if ($cfg.anim) { Start-Anim $ui.VideoBox ([Windows.UIElement]::OpacityProperty) 0 1 500 }
-}
-$script:tried = @{}
-Remove-Item (Join-Path $dir "video_*.mp4"), (Join-Path $dir "video2_*.mp4") -ErrorAction SilentlyContinue
-$videoTimer = New-Object Windows.Threading.DispatcherTimer
-$videoTimer.Interval = [TimeSpan]::FromMilliseconds(350)
-$videoTimer.Add_Tick({ $videoTimer.Stop(); Play-Video })
-$ui.Video.Add_MediaEnded({ $script:ended = $true; $ui.Video.Pause(); $ui.VPause.Content = 'VER DE NOVO' })
-$ui.Video.Add_MediaFailed({ param($s, $e) Write-Log "Vídeo: $($e.ErrorException.Message)"; Stop-Video })
-$win.Add_StateChanged({ if ($win.WindowState -eq 'Minimized') { Stop-Video } else { $videoTimer.Start() } })
-$win.Add_IsVisibleChanged({ if ($win.IsVisible) { $videoTimer.Start() } else { Stop-Video } })
-
-function Close-Preview {
-  $hoverTimer.Stop()
-  if ($script:previa -and $script:previa.IsVisible) { $script:previaView.Source = [Uri]'about:blank'; $script:previa.Hide() }
-}
-function Select-Preview {
-  if ($games.Count -and $script:i -lt $ui.Row.Children.Count) { $script:hover = $ui.Row.Children[$script:i]; $hoverTimer.Stop(); $hoverTimer.Start() }
-}
-function Show-Preview($t) {
-  if (-not $script:web -or -not $win.IsVisible -or $win.WindowState -eq 'Minimized' -or -not $win.IsActive -or $script:launching -or ($script:menu -and $script:menu.IsOpen) -or $t.Tag -ge $games.Count) { return }
-  $g = $games[$t.Tag]
-  try {
-    $movie = (Get-Details $g).movies | Select-Object -First 1
-    if (-not $movie.hls_h264) { return }
-    $nome = [Net.WebUtility]::HtmlEncode($g.name)
-    $file = Join-Path $dir 'previa.html'
-    Set-Content $file -Encoding UTF8 -Value "<!doctype html><meta charset=utf-8><body style='margin:0;background:#0b0f1a;color:white;font:bold 16px sans-serif;overflow:hidden'><div style='padding:10px'>$nome</div><video id=v autoplay muted loop playsinline style='width:100%'></video><script src='https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js'></script><script>const v=document.getElementById('v'),u='$($movie.hls_h264)';if(window.Hls&&Hls.isSupported()){const h=new Hls();h.loadSource(u);h.attachMedia(v)}else v.src=u</script>"
-    if (-not $script:previa) {
-    $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
-    $w.WindowStyle = 'None'; $w.ResizeMode = 'NoResize'; $w.ShowInTaskbar = $false; $w.ShowActivated = $false; $w.Owner = $win; $w.Width = 440; $w.Height = 290; $w.Background = '#0B0F1A'
-    $view = New-Object Microsoft.Web.WebView2.WinForms.WebView2
-    $options = New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
-    $options.UserDataFolder = Join-Path $dir 'web'; $options.AdditionalBrowserArguments = '--autoplay-policy=no-user-gesture-required'
-    $view.CreationProperties = $options
-    $wrap = New-Object System.Windows.Forms.Integration.WindowsFormsHost; $wrap.Child = $view; $w.Content = $wrap
-    $script:previa = $w; $script:previaView = $view
-    }
-    $w = $script:previa; $view = $script:previaView
-    $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
-    $area = if ($win.WindowState -eq 'Maximized') { Get-Area } else { New-Object Windows.Rect($win.Left, $win.Top, $win.ActualWidth, $win.ActualHeight) }
-    $lado = $cfg.view -in 'Lista', 'Grade'
-    $w.WindowStartupLocation = 'Manual'
-    $w.Left = $area.Left + $area.Width * $(if ($lado) { 0.05 } else { 0.6 })
-    $w.Top = $area.Top + $area.Height * $(if ($lado) { 0.2 } else { 0.48 })
-    $w.Show()
-    $view.Source = [Uri]$file
-  } catch { Write-Log "Prévia: $_" }
-}
-$script:trailers = @{}
-$hoverTimer = New-Object Windows.Threading.DispatcherTimer
-$hoverTimer.Interval = [TimeSpan]::FromMilliseconds(1100)
-$hoverTimer.Add_Tick({ $hoverTimer.Stop(); Close-Preview; Show-Preview $script:hover })
+$script:hours = @{}
 function Get-Hours($g) {
   $seg = [double]$g.seconds
   if ($steamRoot -and $g.path -match '^steam://rungameid/(\d+)') {
     $id = $Matches[1]
+    if ($script:hours.ContainsKey($id)) { $seg = [Math]::Max($seg, $script:hours[$id]) } else {
+    $steam = 0
     if ($null -eq $script:vdf) { $script:vdf = @(Get-ChildItem (Join-Path $steamRoot 'userdata\*\config\localconfig.vdf') -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Raw -Encoding UTF8 }) }
     foreach ($v in $script:vdf) {
-      if ($v -match "(?s)`"$id`"\s*\{.{0,800}?`"Playtime`"\s+`"(\d+)`"") { $seg = [Math]::Max($seg, [double]$Matches[1] * 60) }
+      if ($v -match "(?s)`"$id`"\s*\{.{0,800}?`"Playtime`"\s+`"(\d+)`"") { $steam = [Math]::Max($steam, [double]$Matches[1] * 60) }
+    }
+    $script:hours[$id] = $steam; $seg = [Math]::Max($seg, $steam)
     }
   }
   "$([Math]::Floor($seg / 3600)) h $([Math]::Floor($seg % 3600 / 60)) min jogados"
 }
 function Show-Games {
-  Close-Preview
-  $script:lastMove = Get-Date; Stop-Video; $videoTimer.Stop(); $videoTimer.Start()
+  $script:action = 'mostrar jogos'; $watchTime = [Diagnostics.Stopwatch]::StartNew()
+  Show-GamesCore
+  if ($watchTime.ElapsedMilliseconds -gt 300) { Write-Log "Lento: mostrar jogos levou $($watchTime.ElapsedMilliseconds) ms (jogo: $($games[$script:i].name))" }
+}
+function Show-GamesCore {
+  $script:lastMove = Get-Date; 
   $ui.Row.Children.Clear()
   if ($script:i -ge $games.Count) { $script:i = [Math]::Max(0, $games.Count - 1) }
   if ($games.Count -and -not (Test-Match $games[$script:i])) {
@@ -314,9 +258,6 @@ function Show-Games {
         $t.Background = '#CC141B33'; $t.Child = $c
       }
       $t.Add_MouseLeftButtonDown({ param($s, $e) if ($e.ClickCount -ge 2) { if (-not $cfg.details) { Start-Game } } else { $script:i = $s.Tag; Show-Games; if ($cfg.details) { Start-Game } } })
-      $t.Add_MouseEnter({ param($s, $e) $script:hover = $s; $hoverTimer.Stop(); $hoverTimer.Start() })
-      $t.Add_MouseLeave({ Close-Preview; Select-Preview })
-      $t.Add_PreviewMouseDown({ Close-Preview })
       $script:tiles[$key] = $t
     }
     $base = @{ 'Pequeno' = 96; 'Médio' = 118; 'Grande' = 132 }[$cfg.size]
@@ -342,40 +283,13 @@ function Show-Games {
       Start-Anim $t ([Windows.FrameworkElement]::HeightProperty) ($base * 1.5) ($big * 1.5) 120
     }
   }
-  $logo = $null; $hero = $null
   if ($games.Count) {
-    $g = $games[$script:i]
-    $logo = Get-Img (Find-Art $g 'logo') 800
-    $hero = Get-Img (Find-Art $g 'hero') 1600
-    $ui.Name.Text = $g.name
+    $g = $games[$script:i]; $ui.Name.Text = $g.name
     if ($cfg.view -eq 'Lista') { $ui.Scroll.ScrollToVerticalOffset([Math]::Max(0, ($before - 3) * 52)) }
     elseif ($cfg.view -eq 'Grade') { $ui.Scroll.UpdateLayout(); $ui.Row.Children[$script:i].BringIntoView() }
     else { $ui.Scroll.ScrollToHorizontalOffset([Math]::Max(0, ($before - 1) * ($base + 14))) }
   } else { $ui.Name.Text = 'Adicione seu primeiro jogo' }
-  $ui.Logo.Source = $logo
-  if ($cfg.anim) { Start-Slide $ui.Logo 0 30 300 0; Start-Slide $ui.Badge -40 0 300 80 }
-  $ui.Hint.Text = "$($cfg.kLeft) / $($cfg.kRight)  escolher     $($cfg.kPlay)  jogar     $($cfg.kMenu)  opções     Ctrl+Alt+$($cfg.kBack)  voltar"
-  $ui.Count.Text = if ($games.Count -eq 1) { '1 jogo' } else { "$($games.Count) jogos" }
-  if ($cfg.anim) {
-    $slide = New-Object Windows.Media.TranslateTransform; $ui.NameBar.RenderTransform = $slide
-    Start-Anim $slide ([Windows.Media.TranslateTransform]::XProperty) -80 0 180
-  }
-  $icon = $null; $plat = $null
-  if ($games.Count) {
-    $icon = Get-Icon $g; $plat = Get-Platform $g
-    if (-not $hero) { $hero = Get-Img (Find-Art $g 'cover') 1920 }
-    if (-not $hero) { $hero = $icon }
-  }
-  $ui.Icon.Source = $icon; $ui.Plat.Text = $plat
-  $win.FindName('Horas').Text = if ($games.Count) { "$($g.name)`n$(Get-Hours $g)" } else { '' }
-  if ($plat -and $g.seconds) { $ui.Plat.Text = "$plat   •   $([Math]::Floor($g.seconds / 3600)) h $([Math]::Floor($g.seconds % 3600 / 60)) min jogados" }
-  $ui.Badge.Visibility = if ($plat) { 'Visible' } else { 'Collapsed' }
-  if ($plat) { $ui.Badge.Background = $platforms[$plat] }
-  if ($cfg.performance) { $hero = $null }
-  $ui.Bg.Source = $hero
-  Set-Theme $hero
-  if ($cfg.anim) { Start-Anim $ui.Bg ([Windows.UIElement]::OpacityProperty) 0 1 250 }
-  Select-Preview
+  $artTimer.Stop(); $artTimer.Start()
 }
 
 function Show-Tabs {
@@ -493,9 +407,13 @@ function Get-GameFolder($g) {
   $folder
 }
 
+$script:procsAt = [DateTime]::MinValue
 function Get-GameProcs {
-  if (-not $script:folder) { return }
-  Get-Process | Where-Object { $_.Path -and ($_.Path -eq $script:folder -or $_.Path.StartsWith($script:folder.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) }
+  if (-not $script:folder -or -not $script:runningGame) { return }
+  if (((Get-Date) - $script:procsAt).TotalSeconds -lt 2.5 -and $script:procsFor -eq $script:folder) { return $script:procs }
+  $script:procsAt = Get-Date; $script:procsFor = $script:folder
+  $script:procs = @(Get-Process | Where-Object { $_.Path -and ($_.Path -eq $script:folder -or $_.Path.StartsWith($script:folder.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) })
+  $script:procs
 }
 
 function Show-Window { $win.Show(); Set-WindowMode; $win.Topmost = $true; [void]$win.Activate(); $win.Topmost = $false }
@@ -587,7 +505,6 @@ function Add-Queue { foreach ($g in @($games.ToArray())) { $sync.queue.Enqueue(@
 $sync = [hashtable]::Synchronized(@{ queue = [System.Collections.Queue]::Synchronized((New-Object System.Collections.Queue)); changed = 0; stop = $false })
 function Set-Nick {
   if ($script:connected) { $typed = Show-Keyboard 'Como quer ser chamado?' $cfg.nick; if ($null -ne $typed) { $cfg.nick = $typed.Trim(); $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8; Update-Nick }; return }
-  Close-Preview
   $w = New-Object Windows.Window
   $w.Title = 'Seu nome ou nick'; $w.Width = 420; $w.SizeToContent = 'Height'; $w.ResizeMode = 'NoResize'; $w.Owner = $win; $w.WindowStartupLocation = 'CenterOwner'; $w.Background = '#0B0B12'; $w.FontFamily = $win.FontFamily
   $p = New-Object Windows.Controls.StackPanel; $p.Margin = 22; $w.Content = $p

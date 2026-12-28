@@ -41,7 +41,6 @@ function New-Image($source, $width, $height) {
   $i = New-Object Windows.Controls.Image; $i.Source = $source; $i.Stretch = 'Uniform'; $i.Width = $width; $i.Height = $height; $i
 }
 function Show-Details($g) {
-  Stop-Video; $videoTimer.Stop()
   $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
   $w.WindowStyle = 'None'; Set-OnScreen $w; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.Background = $win.Background; $w.FontFamily = $win.FontFamily; $w.Foreground = 'White'
   $box = New-Object Windows.Controls.Viewbox; $w.Content = $box
@@ -54,7 +53,7 @@ function Show-Details($g) {
   $head.HorizontalAlignment = 'Left'; [void]$left.Children.Add($head)
   $frame = New-Object Windows.Controls.Border; $frame.Width = 1220; $frame.Height = 686; $frame.Background = 'Black'; $frame.BorderBrush = '#00F0FF'; $frame.BorderThickness = 2; $frame.Margin = '0,20,0,0'; [void]$left.Children.Add($frame)
   $video = $null
-  $file = if ($cfg.video -and -not (Test-Converting)) { Get-VideoFile $g }
+  $file = $null
   if ($file) {
     $video = New-Object Windows.Controls.MediaElement; $video.LoadedBehavior = 'Manual'; $video.Stretch = 'Uniform'
     $video.Source = [Uri]$file; $video.Volume = $cfg.videoVol / 100; $video.IsMuted = $cfg.videoMuted -or -not $cfg.sounds; $frame.Child = $video
@@ -84,7 +83,6 @@ function Show-Details($g) {
   if ($cfg.anim) { Start-Anim $canvas ([Windows.UIElement]::OpacityProperty) 0 1 300 }
   $script:choice = ''; $script:dialog = $w; [void]$w.ShowDialog()
   if ($video) { $video.Stop(); $video.Source = $null }
-  if ($script:choice -ne 'Jogar') { $videoTimer.Start() }
   $script:choice
 }
 $script:web = $false
@@ -138,7 +136,6 @@ $start;
   $file
 }
 function Show-Page($g) {
-  Stop-Video; $videoTimer.Stop()
   $w = New-Object Windows.Window; $w.Resources['Tema'] = $win.Resources['Tema'].psobject.BaseObject
   $w.WindowStyle = 'None'; Set-OnScreen $w; $w.ShowInTaskbar = $false; $w.Owner = $win; $w.Background = '#07070D'; $w.FontFamily = $win.FontFamily
   $grid = New-Object Windows.Controls.Grid; $w.Content = $grid
@@ -160,7 +157,6 @@ function Show-Page($g) {
   $w.Add_ContentRendered({ [void]$row.Children[0].Focus() })
   $script:choice = ''; $script:dialog = $w
   try { [void]$w.ShowDialog() } finally { $view.Dispose() }
-  if ($script:choice -ne 'Jogar') { $videoTimer.Start() }
   $script:choice
 }
 function Show-Intro($g) {
@@ -176,7 +172,6 @@ function Show-Intro($g) {
 function Start-Game {
   if ($script:launching -or -not $games.Count -or -not (Test-Match $games[$script:i])) { return }
   $script:launching = $true
-  Close-Preview
   try {
     $g = $games[$script:i]
     if ($cfg.details -and $win.IsVisible) {
@@ -252,14 +247,10 @@ $ui.Play.Add_Click({ Start-Game })
 $ui.AddBtn.Add_Click({ Add-Game })
 $ui.Steam.Add_Click({ Import-Stores })
 $ui.Stop.Add_Click({ Stop-Game })
-$win.FindName('UpdBtn').Add_Click({ try { Close-Preview; Test-Update -Manual } catch { [System.Windows.MessageBox]::Show("Atualização: $_") | Out-Null } })
-$win.Add_StateChanged({ Close-Preview })
-$win.Add_IsVisibleChanged({ Close-Preview })
-$win.Add_Activated({ Select-Preview })
+$win.FindName('UpdBtn').Add_Click({ try { Test-Update -Manual } catch { [System.Windows.MessageBox]::Show("Atualização: $_") | Out-Null } })
 $win.FindName('Lupa').Add_MouseLeftButtonUp({ $win.FindName('SearchBox').Visibility = 'Visible'; $win.UpdateLayout(); [void]$ui.Search.Focus() })
 $ui.Search.Add_LostKeyboardFocus({ if (-not $ui.Search.Text) { $win.FindName('SearchBox').Visibility = 'Collapsed' } })
 $win.FindName('MenuBtn').Add_Click({ try {
-  Close-Preview
   $menu = New-Object Windows.Controls.ContextMenu; $menu.Style = $win.FindResource('Menu')
   if ($games.Count -and $ui.Plat.Text) { Add-MenuItem $menu $ui.Plat.Text {}; $menu.Items[0].IsEnabled = $false }
   $itens = @($ui.Play, $ui.Stop, $ui.Opts) + @($win.FindName('Bar').Children)
@@ -281,7 +272,6 @@ function Set-View {
   $ui.Scroll.HorizontalAlignment = if ($lado) { 'Right' } else { 'Stretch' }
   $ui.Scroll.Width = if ($lado) { if ($cfg.view -eq 'Grade') { 600 } else { 450 } } else { [double]::NaN }
   [Windows.Controls.Grid]::SetRowSpan($ui.Scroll, $(if ($lado) { 2 } else { 1 }))
-  if ($lado) { Stop-Video }
   $win.FindName('ViewBtn').Content = "Ver: $(if ($cfg.view) { $cfg.view } else { 'Fileira' })"
 }
 $win.FindName('ViewBtn').Add_Click({

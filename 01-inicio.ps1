@@ -8,6 +8,10 @@ if (-not $created) { [void]$show.Set(); return }
 $dir = Join-Path $env:APPDATA 'MinhaBiblioteca'
 New-Item -ItemType Directory -Force $dir | Out-Null
 $db = Join-Path $dir 'jogos.json'
+# limpeza: restos da antiga previa em video e registro muito grande
+Remove-Item (Join-Path $dir 'video*.mp4'), (Join-Path $dir 'previa.html') -Force -ErrorAction SilentlyContinue
+$logPath = Join-Path $dir 'gdv.log'
+if ((Test-Path $logPath) -and (Get-Item $logPath).Length -gt 500KB) { Set-Content $logPath (Get-Content $logPath -Tail 200) -Encoding UTF8 }
 $script:games = New-Object System.Collections.ArrayList
 $script:i = 0
 $firstRun = -not (Test-Path $db)
@@ -69,11 +73,6 @@ function Save-Games { if (Test-Path $db) { Copy-Item $db "$db.bak" -Force }; Con
     <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <StackPanel VerticalAlignment="Bottom"><Image x:Name="Logo" Stretch="Uniform" MaxWidth="460" MaxHeight="120" HorizontalAlignment="Left" Margin="0,0,0,12"/>
     <Border x:Name="NameBar" Background="White" BorderBrush="#FF2A6D" BorderThickness="10,0,0,0" Padding="18,4,36,4" HorizontalAlignment="Left"><TextBlock x:Name="Name" Foreground="Black" FontSize="34" FontWeight="Bold" TextTrimming="CharacterEllipsis"/></Border></StackPanel>
-    <StackPanel x:Name="VideoBox" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
-     <Border Width="500" Height="281" BorderBrush="#00F0FF" BorderThickness="2" Background="Black"><MediaElement x:Name="Video" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform"/></Border>
-     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
-      <Button x:Name="VPause" Content="PAUSAR" FontSize="13" Margin="0,0,4,0"/><Button x:Name="VMute" FontSize="13" Margin="0,0,4,0"/><Button x:Name="VDown" Content="VOL −" FontSize="13" Margin="0,0,4,0"/><Button x:Name="VUp" Content="VOL +" FontSize="13" Margin="0"/>
-     </StackPanel></StackPanel>
     <StackPanel Grid.Row="1">
     <StackPanel Orientation="Horizontal" Margin="0,20,0,0" Visibility="Collapsed">
      <Image x:Name="Icon" Width="44" Height="44" Margin="0,0,14,0"/>
@@ -99,7 +98,7 @@ $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x
 $appDir = Split-Path ([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName)
 if (Test-Path "$appDir\Rajdhani-Bold.ttf") { $win.FontFamily = New-Object Windows.Media.FontFamily((New-Object Uri("$appDir\")), './#Rajdhani') }
 $ui = @{}
-foreach ($n in 'Update','Quick','NameBar','Tabs','Min','CloseBtn','VideoBox','Video','VPause','VMute','VDown','VUp','Search','SearchHint','Filter','Sys','Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
+foreach ($n in 'Update','Quick','NameBar','Tabs','Min','CloseBtn','Search','SearchHint','Filter','Sys','Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
 
 Add-Type -AssemblyName System.Drawing
 $steamRoot = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath

@@ -44,7 +44,6 @@ function Show-Settings {
   $test.Add_Click({ Play-Riff $volStart.Value }); [void]$p.Children.Add($test)
   New-Title 'Resolução do GDV (não muda a do monitor)'
   $res = New-Combo @('Automática','1024x576','1280x720','1366x768','1600x900','1920x1080','2560x1440') $cfg.res
-  $vid = New-Check 'Prévia na tela principal (baixa os vídeos)' $cfg.video
   $splash = New-Check 'Abertura animada com guitarra' $cfg.splash
   $note = New-Check 'Avisar quando houver atualização' $cfg.notify
   New-Title 'Chave do SteamGridDB (capas automáticas)'
@@ -83,7 +82,7 @@ function Show-Settings {
   $cfg.layout = $layout.SelectedItem; $cfg.scale = $zoomBox.SelectedItem; $cfg.details = $det.IsChecked; $cfg.intro = $intro.IsChecked; $cfg.pinStart = $pinStart.IsChecked
   if ($noPin.IsChecked) { $cfg.pinHash = '' } elseif ($pin.Password) { $cfg.pinHash = Get-Hash $pin.Password }
   $cfg.escHides = $esc.IsChecked; $cfg.controller = $pad.IsChecked
-  $cfg.onLaunch = $launch.SelectedItem; $cfg.confirmClose = $conf.IsChecked; $cfg.autoImport = $imp.IsChecked; $cfg.sort = $sort.SelectedItem; $cfg.repo = $repoBox.Text; $cfg.sounds = $snd.IsChecked; $cfg.sgdbKey = $keyBox.Password; $cfg.size = $size.SelectedItem; $cfg.anim = $anim.IsChecked; $cfg.performance = $perf.IsChecked; $cfg.notify = $note.IsChecked; $cfg.splash = $splash.IsChecked; $cfg.video = $vid.IsChecked; $cfg.volStart = [int]$volStart.Value; $cfg.volNav = [int]$volNav.Value; $cfg.res = $res.SelectedItem
+  $cfg.onLaunch = $launch.SelectedItem; $cfg.confirmClose = $conf.IsChecked; $cfg.autoImport = $imp.IsChecked; $cfg.sort = $sort.SelectedItem; $cfg.repo = $repoBox.Text; $cfg.sounds = $snd.IsChecked; $cfg.sgdbKey = $keyBox.Password; $cfg.size = $size.SelectedItem; $cfg.anim = $anim.IsChecked; $cfg.performance = $perf.IsChecked; $cfg.notify = $note.IsChecked; $cfg.splash = $splash.IsChecked; $cfg.volStart = [int]$volStart.Value; $cfg.volNav = [int]$volNav.Value; $cfg.res = $res.SelectedItem
   $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8
   if ($boot.IsChecked) { Set-ItemProperty $runKey GDV ('"' + [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName + '"') }
   else { Remove-ItemProperty $runKey GDV -ErrorAction SilentlyContinue }

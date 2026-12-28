@@ -51,7 +51,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $win.FindName('MenuBtn'); $menu.IsOpen = $true
 }
 
-$version = '4.1'
+$version = '5.2'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -127,7 +127,7 @@ function Import-Epic {
   $script:epicReport = @("Epic: pastas de manifesto encontradas = $(@($places).Count)") + $report
 }
 function Import-Folders {
-  $roots = @($cfg.folders) + @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | ForEach-Object { foreach ($sub in 'Games', 'Jogos', 'Epic Games', 'Program Files\Epic Games') { "$($_.Root)$sub" } }) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique
+  $roots = @($cfg.folders) + @([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady } | ForEach-Object { foreach ($sub in 'Games', 'Jogos', 'Epic Games', 'Program Files\Epic Games') { "$($_.Name)$sub" } }) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique
   $skip = 'unins|setup|redist|dxsetup|crash|report|helper|updat|dotnet|UnityCrash|benchmark|easyanticheat'
   foreach ($root in $roots) {
     foreach ($folder in Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue) {
@@ -142,6 +142,7 @@ function Import-Folders {
   }
 }
 function Import-Stores([switch]$Silent) {
+  $script:action = 'procurar jogos'
   $old = @($games.ToArray())
   if (-not $Silent) { $cfg.ignored = @(); $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8 }
   try { Import-Steam } catch { Write-Log "Steam: $_" }
