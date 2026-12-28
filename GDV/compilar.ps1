@@ -9,7 +9,7 @@ $codigo = ($fontes | Sort-Object Name | ForEach-Object { [IO.File]::ReadAllText(
 [IO.File]::WriteAllText("$PSScriptRoot\build\app.ps1", $codigo, (New-Object Text.UTF8Encoding $true))
 Copy-Item *.dll, *.ttf, OFL.txt, guitar.wav, gdv.ico, gdv.nsi build -Force
 $csc = "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe"
-& $csc /nologo /target:winexe /platform:x86 /win32icon:gdv.ico /resource:build\app.ps1,app.ps1 /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll /out:build\GDV.exe Launcher.cs
+& $csc /nologo /target:winexe /platform:anycpu /win32icon:gdv.ico /resource:build\app.ps1,app.ps1 /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll /out:build\GDV.exe Launcher.cs
 if ($LASTEXITCODE) { throw 'Falha ao compilar o GDV.exe' }
 $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
 if (-not (Test-Path $nsis)) { throw 'Instale o NSIS (nsis.sourceforge.io) e rode de novo' }
