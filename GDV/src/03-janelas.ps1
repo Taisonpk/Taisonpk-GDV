@@ -51,7 +51,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $win.FindName('MenuBtn'); $menu.IsOpen = $true
 }
 
-$version = '5.6'
+$version = '5.7'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }

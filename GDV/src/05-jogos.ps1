@@ -258,7 +258,7 @@ function Import-Steam {
       $cache = Join-Path $root 'appcache\librarycache'
       $cover = Join-Path $cache "${id}_library_600x900.jpg"
       if (-not (Test-Path $cover)) {
-        $cover = (Get-ChildItem (Join-Path $cache $id) -Recurse -Filter 'library_600x900*.jpg' -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+        $cover = (Get-ChildItem -LiteralPath (Join-Path $cache $id) -Recurse -Filter 'library_600x900*.jpg' -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
       }
       [void]$games.Add([pscustomobject]@{ name = $name; path = $url; cover = "$cover" })
     }

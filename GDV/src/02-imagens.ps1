@@ -95,7 +95,8 @@ function Find-Art($g, $kind) {
     $file = @{ cover = 'library_600x900.jpg'; logo = 'logo.png'; capsule = 'library_capsule.jpg'; hero = 'library_hero.jpg' }[$kind]
     $cache = if ($steamRoot) { Join-Path $steamRoot 'appcache\librarycache' } else { $dir }
     $f = Join-Path $cache "${id}_$file"
-    if (-not (Test-Path $f)) {
+    # so procura dentro da pasta do jogo se ela existir: sem isso o PowerShell 5.1 vasculha a pasta de cima inteira
+    if (-not (Test-Path $f) -and (Test-Path -LiteralPath (Join-Path $cache $id) -PathType Container)) {
       $f = (Get-ChildItem (Join-Path $cache $id) -Recurse -Filter $file -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
     }
     if (-not $f -or -not (Test-Path $f)) { $f = Join-Path $dir "${id}_$file" }
