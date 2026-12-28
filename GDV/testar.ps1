@@ -19,6 +19,11 @@ for ($k = 0; $k -lt $secoes; $k++) {
 if ($null -eq $pos) { throw 'GDV.exe nao parece um programa .NET' }
 if ([BitConverter]::ToUInt32($d, $pos + 16) -band 2) { throw 'GDV.exe saiu 32 bits: a pagina dos jogos ficaria preta' }
 if ([Text.Encoding]::ASCII.GetString($d) -notmatch 'app\.ps1') { throw 'O codigo nao foi colocado dentro do GDV.exe' }
+# nada pode ser definido depois que o app comeca a abrir telas
+$codigo = Get-Content build\app.ps1 -Raw
+$inicio = $codigo.IndexOf('if ($cfg.pinStart')
+if ($inicio -lt 0) { throw 'Nao achei o inicio do app para conferir' }
+if ($codigo.Substring($inicio) -match '(?m)^function ') { throw 'Ha funcao definida depois do inicio do app' }
 $app = [regex]::Match((Get-Content build\app.ps1 -Raw), '\$version = ''([\d.]+)''').Groups[1].Value
 $nsi = [regex]::Match((Get-Content gdv.nsi -Raw), '"DisplayVersion" "([\d.]+)"').Groups[1].Value
 if (-not $app -or $app -ne $nsi) { throw "Versoes diferentes: codigo '$app', gdv.nsi '$nsi'" }
