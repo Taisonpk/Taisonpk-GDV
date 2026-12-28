@@ -1,0 +1,57 @@
+name: Compilar GDV
+
+on:
+  push:
+    branches: [main]
+    paths: ['GDV/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  compilar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar o NSIS
+        shell: powershell
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+      - name: Compilar
+        shell: powershell
+        run: .\GDV\compilar.ps1
+
+      - name: Testar
+        shell: powershell
+        run: .\GDV\testar.ps1
+
+      - name: Guardar o instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: GDV-Instalador
+          path: GDV/build/GDV-Instalador.exe
+
+      - name: Preparar a release (rascunho)
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = 'v' + [regex]::Match((Get-Content GDV/gdv.nsi -Raw), '"DisplayVersion" "([\d.]+)"').Groups[1].Value
+          $arquivo = 'GDV/build/GDV-Instalador.exe'
+          $rascunho = gh release view $v --json isDraft --jq .isDraft 2>$null
+          if ($LASTEXITCODE) {
+            gh release create $v $arquivo --draft --title "GDV $v" --generate-notes --target $env:GITHUB_SHA
+          } elseif ($rascunho -eq 'true') {
+            gh release upload $v $arquivo --clobber
+          } else {
+            Write-Host "A $v ja foi publicada. Aumente o numero da versao para criar outra."
+            exit 0
+          }
+          exit $LASTEXITCODE
