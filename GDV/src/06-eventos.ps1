@@ -2,6 +2,54 @@ $timer = New-Object Windows.Threading.DispatcherTimer
 $timer.Interval = [TimeSpan]::FromMilliseconds(100)
 $script:ticks = 0; $script:padIndex = 0; $script:connected = $false; $script:capture = $null; $script:mask = 0
 
+# teclado na tela e abas, para usar com o controle
+function Show-Keyboard($title, $text, [switch]$Secret) {
+  $w = New-Object Windows.Window
+  $w.Tag = 'grid'; $w.WindowStyle = 'None'; $w.SizeToContent = 'WidthAndHeight'; $w.Background = '#0B0B12'; $w.BorderBrush = '#00F0FF'; $w.BorderThickness = 2
+  $w.Owner = $(if ($win.IsVisible) { $win }); $w.WindowStartupLocation = 'CenterScreen'; $w.Topmost = $true; $w.FontFamily = $win.FontFamily
+  $p = New-Object Windows.Controls.StackPanel; $p.Margin = 20; $w.Content = $p
+  $head = New-Object Windows.Controls.TextBlock; $head.Foreground = 'White'; $head.FontSize = 20; $head.Text = $title; [void]$p.Children.Add($head)
+  $typedView = New-Object Windows.Controls.TextBlock; $typedView.Foreground = '#FCEE0A'; $typedView.FontSize = 30; $typedView.MinHeight = 40; [void]$p.Children.Add($typedView)
+  $keys = New-Object Windows.Controls.Primitives.UniformGrid; $keys.Columns = 10; $keys.Width = 700; [void]$p.Children.Add($keys)
+  $state = @{ text = "$text"; ok = $false }
+  $draw = { $typedView.Text = if ($Secret) { '*' * $state.text.Length } else { $state.text } }
+  foreach ($key in @([string[]][char[]]'1234567890QWERTYUIOPASDFGHJKL-ZXCVBNM_.!') + 'ESPAÇO', 'APAGAR', 'OK', 'SAIR') {
+    $x = New-Object Windows.Controls.Button; $x.Style = $win.FindResource([Windows.Controls.Button]); $x.Focusable = $true; $x.Content = $key; $x.Margin = 3; $x.FontSize = 14
+    $x.Add_Click({ param($s, $e)
+      $k = $s.Content
+      if ($k -eq 'OK') { $state.ok = $true; $w.Close() } elseif ($k -eq 'SAIR') { $w.Close() }
+      elseif ($k -eq 'APAGAR') { if ($state.text) { $state.text = $state.text.Substring(0, $state.text.Length - 1) } }
+      elseif ($state.text.Length -lt 24) { $state.text += $(if ($k -eq 'ESPAÇO') { ' ' } else { $k }) }
+      & $draw
+    }); [void]$keys.Children.Add($x)
+  }
+  $w.Add_PreviewKeyDown({ param($s, $e) if ("$($e.Key)" -eq 'Escape') { $s.Close() } })
+  $w.Add_ContentRendered({ [void]$keys.Children[0].Focus() })
+  & $draw
+  $before = $script:dialog; $script:dialog = $w; [void]$w.ShowDialog(); $script:dialog = $before
+  if ($state.ok) { $state.text }
+}
+function Set-Tabs($window, $panel) {
+  $tabs = New-Object Windows.Controls.TabControl; $tabs.Background = 'Transparent'; $tabs.BorderThickness = 0
+  $pages = [ordered]@{}
+  foreach ($name in 'Tela', 'Jogos', 'Som e controle', 'Sistema') { $pages[$name] = New-Object Windows.Controls.StackPanel }
+  $current = 'Sistema'
+  foreach ($child in @($panel.Children)) {
+    if ($child -is [Windows.Controls.TextBlock] -and $child.FontSize -eq 16) {
+      $current = switch -Regex ($child.Text) { 'Formato|Tamanho|Apar|Resolu' { 'Tela'; break } 'Ao abrir|Biblioteca|Pastas|Chave' { 'Jogos'; break } 'Som|Volume|Controle' { 'Som e controle'; break } default { 'Sistema' } }
+    }
+    if ($child -is [Windows.Controls.Button] -and $child.Content -eq 'Salvar') { continue }
+    $panel.Children.Remove($child)
+    $target = if ($child.Content -match '^(Sons|Usar controle|Ouvir)' -or ($child -is [Windows.Controls.Slider]) -or $child.Text -match '^Volume') { 'Som e controle' } else { $current }
+    [void]$pages[$target].Children.Add($child)
+  }
+  foreach ($name in $pages.Keys) {
+    $item = New-Object Windows.Controls.TabItem; $head = New-Object Windows.Controls.TextBlock; $head.Text = $name; $head.Foreground = 'Black'; $head.Margin = '8,4'
+    $item.Header = $head; $item.Content = $pages[$name]; [void]$tabs.Items.Add($item)
+  }
+  $panel.Children.Insert(0, $tabs); $script:tabs = $tabs
+}
+
 function Show-Toast($text) {
   $t = New-Object Windows.Window
   $t.WindowStyle = 'None'; $t.AllowsTransparency = $true; $t.Background = 'Transparent'; $t.Topmost = $true
@@ -252,54 +300,6 @@ $refresh.Add_Tick({
   $script:lastApply = Get-Date; Show-Games
 })
 $refresh.Start()
-
-# teclado na tela e abas, para usar com o controle
-function Show-Keyboard($title, $text, [switch]$Secret) {
-  $w = New-Object Windows.Window
-  $w.Tag = 'grid'; $w.WindowStyle = 'None'; $w.SizeToContent = 'WidthAndHeight'; $w.Background = '#0B0B12'; $w.BorderBrush = '#00F0FF'; $w.BorderThickness = 2
-  $w.Owner = $(if ($win.IsVisible) { $win }); $w.WindowStartupLocation = 'CenterScreen'; $w.Topmost = $true; $w.FontFamily = $win.FontFamily
-  $p = New-Object Windows.Controls.StackPanel; $p.Margin = 20; $w.Content = $p
-  $head = New-Object Windows.Controls.TextBlock; $head.Foreground = 'White'; $head.FontSize = 20; $head.Text = $title; [void]$p.Children.Add($head)
-  $typedView = New-Object Windows.Controls.TextBlock; $typedView.Foreground = '#FCEE0A'; $typedView.FontSize = 30; $typedView.MinHeight = 40; [void]$p.Children.Add($typedView)
-  $keys = New-Object Windows.Controls.Primitives.UniformGrid; $keys.Columns = 10; $keys.Width = 700; [void]$p.Children.Add($keys)
-  $state = @{ text = "$text"; ok = $false }
-  $draw = { $typedView.Text = if ($Secret) { '*' * $state.text.Length } else { $state.text } }
-  foreach ($key in @([string[]][char[]]'1234567890QWERTYUIOPASDFGHJKL-ZXCVBNM_.!') + 'ESPAÇO', 'APAGAR', 'OK', 'SAIR') {
-    $x = New-Object Windows.Controls.Button; $x.Style = $win.FindResource([Windows.Controls.Button]); $x.Focusable = $true; $x.Content = $key; $x.Margin = 3; $x.FontSize = 14
-    $x.Add_Click({ param($s, $e)
-      $k = $s.Content
-      if ($k -eq 'OK') { $state.ok = $true; $w.Close() } elseif ($k -eq 'SAIR') { $w.Close() }
-      elseif ($k -eq 'APAGAR') { if ($state.text) { $state.text = $state.text.Substring(0, $state.text.Length - 1) } }
-      elseif ($state.text.Length -lt 24) { $state.text += $(if ($k -eq 'ESPAÇO') { ' ' } else { $k }) }
-      & $draw
-    }); [void]$keys.Children.Add($x)
-  }
-  $w.Add_PreviewKeyDown({ param($s, $e) if ("$($e.Key)" -eq 'Escape') { $s.Close() } })
-  $w.Add_ContentRendered({ [void]$keys.Children[0].Focus() })
-  & $draw
-  $before = $script:dialog; $script:dialog = $w; [void]$w.ShowDialog(); $script:dialog = $before
-  if ($state.ok) { $state.text }
-}
-function Set-Tabs($window, $panel) {
-  $tabs = New-Object Windows.Controls.TabControl; $tabs.Background = 'Transparent'; $tabs.BorderThickness = 0
-  $pages = [ordered]@{}
-  foreach ($name in 'Tela', 'Jogos', 'Som e controle', 'Sistema') { $pages[$name] = New-Object Windows.Controls.StackPanel }
-  $current = 'Sistema'
-  foreach ($child in @($panel.Children)) {
-    if ($child -is [Windows.Controls.TextBlock] -and $child.FontSize -eq 16) {
-      $current = switch -Regex ($child.Text) { 'Formato|Tamanho|Apar|Resolu' { 'Tela'; break } 'Ao abrir|Biblioteca|Pastas|Chave' { 'Jogos'; break } 'Som|Volume|Controle' { 'Som e controle'; break } default { 'Sistema' } }
-    }
-    if ($child -is [Windows.Controls.Button] -and $child.Content -eq 'Salvar') { continue }
-    $panel.Children.Remove($child)
-    $target = if ($child.Content -match '^(Sons|Usar controle|Ouvir)' -or ($child -is [Windows.Controls.Slider]) -or $child.Text -match '^Volume') { 'Som e controle' } else { $current }
-    [void]$pages[$target].Children.Add($child)
-  }
-  foreach ($name in $pages.Keys) {
-    $item = New-Object Windows.Controls.TabItem; $head = New-Object Windows.Controls.TextBlock; $head.Text = $name; $head.Foreground = 'Black'; $head.Margin = '8,4'
-    $item.Header = $head; $item.Content = $pages[$name]; [void]$tabs.Items.Add($item)
-  }
-  $panel.Children.Insert(0, $tabs); $script:tabs = $tabs
-}
 
 Start-Entrance
 Start-Anim $win.Content ([Windows.UIElement]::OpacityProperty) 0 1 600
