@@ -164,6 +164,7 @@ function Show-Page($g) {
   $options = New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
   $options.UserDataFolder = Join-Path $dir 'web'; $options.AdditionalBrowserArguments = '--autoplay-policy=no-user-gesture-required'
   $view.CreationProperties = $options
+  $view.Add_CoreWebView2InitializationCompleted({ param($s, $e) if (-not $e.IsSuccess) { Write-Log "WebView2: $($e.InitializationException.Message)"; $script:web = $false } })
   $wrap = New-Object System.Windows.Forms.Integration.WindowsFormsHost; $wrap.Child = $view; [void]$grid.Children.Add($wrap)
   $row = New-Object Windows.Controls.StackPanel; $row.Orientation = 'Horizontal'; $row.HorizontalAlignment = 'Center'; $row.Margin = 14
   [Windows.Controls.Grid]::SetRow($row, 1); [void]$grid.Children.Add($row)
