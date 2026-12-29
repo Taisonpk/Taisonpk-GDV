@@ -200,7 +200,12 @@ function Start-Game {
       $choice = $null
       if ($script:web) { try { $choice = Show-Page $g } catch { Write-Log "Página: $_"; $script:web = $false } }
       if ($null -eq $choice) { $choice = Show-Details $g }
-      if ($choice -eq 'Opções') { Show-GameMenu; return }
+      if ($choice -eq 'Opções') {
+        # espera a pagina fechar: se o menu abrir junto, a volta do foco o fecha
+        $later = New-Object Windows.Threading.DispatcherTimer; $later.Interval = [TimeSpan]::FromMilliseconds(250)
+        $later.Add_Tick({ param($s, $e) $s.Stop(); [void]$win.Activate(); Show-GameMenu }); $later.Start()
+        return
+      }
       if ($choice -ne 'Jogar') { return }
     }
     if ($cfg.intro) { Show-Intro $g }
