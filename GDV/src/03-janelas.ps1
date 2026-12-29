@@ -51,7 +51,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $win.FindName('MenuBtn'); $menu.IsOpen = $true
 }
 
-$version = '6.0'
+$version = '6.1'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -143,10 +143,78 @@ function Import-Folders {
     }
   }
 }
+# $true = instalado, $false = desinstalado, $null = nao da para ter certeza (entao nao mexe)
+function Get-StoreState {
+  $state = @{ steam = $null; epic = $null }
+  $root = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
+  if ($root) {
+    $vdf = Join-Path $root 'steamapps\libraryfolders.vdf'
+    $libs = @($root)
+    if (Test-Path $vdf) { $libs += Select-String -Path $vdf -Pattern '"path"\s+"(.+)"' | ForEach-Object { $_.Matches[0].Groups[1].Value.Replace('\\','\') } }
+    # se alguma biblioteca estiver num disco desligado, nao remove nada da Steam
+    if (-not @($libs | Where-Object { -not (Test-Path -LiteralPath (Join-Path $_ 'steamapps')) }).Count) {
+      $state.steam = @($libs | ForEach-Object { Get-ChildItem (Join-Path $_ 'steamapps\appmanifest_*.acf') -ErrorAction SilentlyContinue } | ForEach-Object { $_.BaseName -replace '^appmanifest_' })
+    }
+  }
+  $manifests = "$env:ProgramData\Epic\EpicGamesLauncher\Data\Manifests"
+  if (Test-Path $manifests) {
+    try {
+      $apps = @(Get-ChildItem (Join-Path $manifests '*.item') -ErrorAction SilentlyContinue | ForEach-Object { (Get-Content $_.FullName -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop).AppName })
+      $dat = "$env:ProgramData\Epic\UnrealEngineLauncher\LauncherInstalled.dat"
+      if (Test-Path $dat) {
+        foreach ($item in (Get-Content $dat -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop).InstallationList) {
+          if ($item.InstallLocation -and (Test-Path -LiteralPath $item.InstallLocation)) { $apps += $item.AppName }
+        }
+      }
+      $state.epic = @($apps)
+    } catch { $state.epic = $null }
+  }
+  $state
+}
+function Test-Installed($g, $state) {
+  $p = "$($g.path)"
+  if ($p -match '^steam://rungameid/(\d+)') {
+    # numeros enormes sao atalhos de jogos de fora da Steam: nao tem manifesto
+    if ($null -eq $state.steam -or [uint64]$Matches[1] -gt [uint32]::MaxValue) { return $null }
+    return ($state.steam -contains $Matches[1])
+  }
+  if ($p -match '^com\.epicgames\.launcher://apps/([^?]+)') {
+    if ($null -eq $state.epic) { return $null }
+    return ($state.epic -contains ($Matches[1] -split '%3A')[-1])
+  }
+  if ($p -match '^uplay://launch/(\d+)') {
+    if (-not (Test-Path 'HKLM:\SOFTWARE\WOW6432Node\Ubisoft\Launcher')) { return $null }
+    return (Test-Path "HKLM:\SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs\$($Matches[1])")
+  }
+  if ($p -match '^[A-Za-z]:\\' -or $p.StartsWith('/')) {
+    if (Test-Path -LiteralPath $p) { return $true }
+    # disco desligado ou removivel: mantem o jogo na lista
+    try { $disk = New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($p)); if (-not $disk.IsReady -or $disk.DriveType -ne 'Fixed') { return $null } } catch { return $null }
+    return $false
+  }
+  $null
+}
+# tira da lista os desinstalados e traz de volta os reinstalados (com horas e favoritos)
+function Sync-Installed {
+  $file = Join-Path $dir 'desinstalados.json'
+  $saved = @()
+  if (Test-Path $file) { try { $data = Get-Content $file -Raw -Encoding UTF8 | ConvertFrom-Json; $saved = @($data | Where-Object { $_ }) } catch { Write-Log "Desinstalados: $_" } }
+  $state = Get-StoreState
+  $gone = @($games.ToArray() | Where-Object { $_ -ne $script:runningGame -and (Test-Installed $_ $state) -eq $false })
+  $back = @($saved | Where-Object { $s = $_; (Test-Installed $s $state) -eq $true -and @($cfg.ignored) -notcontains $s.path -and -not ($games | Where-Object { $_.path -eq $s.path -or $_.name -eq $s.name }) })
+  if (-not $gone.Count -and -not $back.Count) { return @() }
+  $keep = @($saved | Where-Object { $s = $_; $back -notcontains $s -and -not ($gone | Where-Object { $_.path -eq $s.path }) }) + $gone
+  ConvertTo-Json -InputObject @($keep) | Set-Content $file -Encoding UTF8 -ErrorAction Stop
+  foreach ($g in $gone) { [void]$games.Remove($g); Write-Log "$($g.name) foi desinstalado e saiu da lista ($($g.path))" }
+  foreach ($g in $back) { [void]$games.Add($g) }
+  return $gone
+}
 function Import-Stores([switch]$Silent) {
   $script:action = 'procurar jogos'
   $old = @($games.ToArray())
   if (-not $Silent -and @($cfg.ignored | Where-Object { $_ }).Count -and [System.Windows.MessageBox]::Show('Trazer de volta os jogos que você removeu?', 'GDV', 'YesNo') -eq 'Yes') { $cfg.ignored = @(); $cfg | ConvertTo-Json | Set-Content $cfgFile -Encoding UTF8 }
+  $gone = @()
+  try { $gone = @(Sync-Installed) } catch { Write-Log "Desinstalados: $_" }
   try { Import-Steam } catch { Write-Log "Steam: $_" }
   try { Import-Epic } catch { Write-Log "Epic: $_" }
   try { Import-Folders } catch { Write-Log "Pastas: $_" }
@@ -158,13 +226,17 @@ function Import-Stores([switch]$Silent) {
     if ($v.InstallDir) { Add-Found (Split-Path $v.InstallDir.TrimEnd('/', '\') -Leaf) "uplay://launch/$($k.PSChildName)/0" }
   }
   $new = @($games.ToArray() | Where-Object { $old -notcontains $_ })
+  if ($gone.Count -and -not $new.Count) {
+    Save-Games; Sort-Games; Show-Games; Show-Tabs
+    Show-Toast $(if ($gone.Count -eq 1) { "$($gone[0].name) foi desinstalado e saiu da lista" } else { "$($gone.Count) jogos desinstalados saíram da lista" })
+  }
   if ($new.Count) {
     Save-Games; Sort-Games; Show-Games; Show-Tabs
     $names = ($new | Select-Object -First 3 | ForEach-Object { $_.name }) -join ', '
     $text = if ($new.Count -eq 1) { "$names foi adicionado" } else { "$($new.Count) jogos adicionados: $names" }
     Write-Log $text
     Show-Toast $text
-  } elseif (-not $Silent) { [System.Windows.MessageBox]::Show('Nenhum jogo novo encontrado.', 'GDV') | Out-Null }
+  } elseif (-not $Silent -and -not $gone.Count) { [System.Windows.MessageBox]::Show('Nenhum jogo novo encontrado.', 'GDV') | Out-Null }
 }
 function Get-Art {
   if (-not (Test-Online)) { [System.Windows.MessageBox]::Show('Sem internet.', 'GDV') | Out-Null; return }
