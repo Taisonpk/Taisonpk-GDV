@@ -18,6 +18,9 @@ RequestExecutionLevel user
 Section
   SetOutPath "$INSTDIR"
   ; fecha o GDV aberto antes de substituir os arquivos
+  ; na atualizacao automatica, da tempo do GDV fechar sozinho
+  IfSilent 0 +2
+  Sleep 2000
   nsExec::Exec 'taskkill /F /IM GDV.exe'
   Sleep 800
   Delete "$INSTDIR\ffmpeg.exe"
@@ -33,11 +36,16 @@ Section
   CreateShortcut "$DESKTOP\GDV.lnk" "$INSTDIR\GDV.exe"
   CreateShortcut "$SMPROGRAMS\GDV.lnk" "$INSTDIR\GDV.exe"
   WriteRegStr HKCU "${UN}" "DisplayName" "GDV"
-  WriteRegStr HKCU "${UN}" "DisplayVersion" "5.9"
+  WriteRegStr HKCU "${UN}" "DisplayVersion" "6.0"
   WriteRegStr HKCU "${UN}" "Publisher" "Taisonpk"
   WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\GDV.exe"
   WriteRegStr HKCU "${UN}" "UninstallString" '"$INSTDIR\Desinstalar.exe"'
 SectionEnd
+Function .onInstSuccess
+  ; atualizacao silenciosa: abre o GDV de novo
+  IfSilent 0 +2
+  Exec '"$INSTDIR\GDV.exe"'
+FunctionEnd
 Section "Uninstall"
   Delete "$INSTDIR\GDV.exe"
   Delete "$INSTDIR\WebView2Loader.dll"
