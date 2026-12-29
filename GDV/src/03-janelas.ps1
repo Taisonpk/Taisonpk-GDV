@@ -51,7 +51,7 @@ function Show-GameMenu {
   $script:menu = $menu; $menu.PlacementTarget = $win.FindName('MenuBtn'); $menu.IsOpen = $true
 }
 
-$version = '5.9'
+$version = '6.0'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
@@ -77,11 +77,13 @@ function Test-Update([switch]$Manual, [switch]$Notify) {
     $asset = $r.assets | Where-Object { $_.name -like 'GDV-Instalador*.exe' } | Select-Object -First 1
     if ($new -le [version]$version -or -not $asset) { if ($Manual) { [System.Windows.MessageBox]::Show("Nenhuma atualização. Versão atual: $version", 'GDV') | Out-Null }; return }
     if ($Notify) { $ui.Update.Visibility = 'Visible'; if ($script:notified -ne "$new") { $script:notified = "$new"; Show-Toast "Nova versão $new do GDV disponível" }; return }
-    if ([System.Windows.MessageBox]::Show("Versão $new disponível. Baixar e instalar agora?", 'GDV', 'YesNo') -ne 'Yes') { return }
+    if ([System.Windows.MessageBox]::Show("Versão $new disponível. Atualizar agora? O GDV fecha e reabre sozinho.", 'GDV', 'YesNo') -ne 'Yes') { return }
     $file = Join-Path $env:TEMP 'GDV-Instalador.exe'
     (New-Object Net.WebClient).DownloadFile($asset.browser_download_url, $file)
     if ($asset.digest -and ("sha256:$((Get-FileHash $file -Algorithm SHA256).Hash)" -ne $asset.digest)) { Remove-Item $file; throw 'O arquivo baixado não confere com o publicado.' }
-    Start-Process $file
+    # instala em silencio na mesma pasta do GDV (o /D precisa ser o ultimo e sem aspas)
+    $pasta = Split-Path ([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName)
+    Start-Process $file -ArgumentList '/S', "/D=$pasta"
     Exit-App
     $script:updating = $true
   } catch {
