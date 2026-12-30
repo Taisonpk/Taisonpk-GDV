@@ -272,7 +272,7 @@ function Show-GamesCore {
         $c = New-Object Windows.Controls.TextBlock; $c.Text = "$($g.name)`n$(Get-Hours $g)"; $c.FontSize = 16; $c.Margin = '14,0'; $c.VerticalAlignment = 'Center'; $c.Foreground = 'White'; $c.TextTrimming = 'CharacterEllipsis'
         $t.Background = '#CC141B33'; $t.Child = $c
       }
-      $t.Add_MouseLeftButtonDown({ param($s, $e) if ($e.ClickCount -ge 2) { if (-not $cfg.details) { Start-Game } } else { $script:i = $s.Tag; Show-Games; if ($cfg.details) { Start-Game } } })
+      $t.Add_MouseLeftButtonUp({ param($s, $e) $e.Handled = $true; $script:i = $s.Tag; Show-Games; Show-GameMenu -AtMouse })
       $script:tiles[$key] = $t
     }
     $base = @{ 'Pequeno' = 96; 'Médio' = 118; 'Grande' = 132 }[$cfg.size]

@@ -27,9 +27,10 @@ function Add-MenuItem($menu, $text, $action) {
   $m = New-Object Windows.Controls.MenuItem; $m.Header = $text; $m.Style = $win.FindResource("Item"); $m.Add_Click($action); [void]$menu.Items.Add($m)
 }
 
-function Show-GameMenu {
+function Show-GameMenu([switch]$AtMouse) {
   if (-not $games.Count) { return }
   $menu = New-Object Windows.Controls.ContextMenu; $menu.Style = $win.FindResource("Menu")
+  Add-MenuItem $menu $(if ($cfg.details) { 'Abrir página do jogo' } else { 'Jogar' }) { Start-Game }
   $fav = if ($games[$script:i].favorite) { 'Remover dos favoritos' } else { 'Adicionar aos favoritos' }
   Add-MenuItem $menu $fav { Set-Field $games[$script:i] 'favorite' (-not $games[$script:i].favorite); Sort-Games; Show-Games }
   Add-MenuItem $menu 'Opções de inicialização...' {
@@ -48,10 +49,17 @@ function Show-GameMenu {
     $m.Add_Click({ param($s, $e) $s.Tag.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Button]::ClickEvent))) })
     [void]$menu.Items.Add($m)
   }
-  $script:menu = $menu; $menu.PlacementTarget = $win.FindName('MenuBtn'); $menu.IsOpen = $true
+  Add-MenuItem $menu 'Desinstalar (abre o Windows)' {
+    $name = $games[$script:i].name
+    try { Start-Process 'ms-settings:appsfeatures' } catch { Start-Process 'appwiz.cpl' }
+    Show-Toast "Procure $name na lista de aplicativos do Windows"
+  }
+  $script:menu = $menu
+  if ($AtMouse) { $menu.Placement = 'MousePoint' } else { $menu.PlacementTarget = $win.FindName('MenuBtn') }
+  $menu.IsOpen = $true
 }
 
-$version = '6.1'
+$version = '6.2'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
