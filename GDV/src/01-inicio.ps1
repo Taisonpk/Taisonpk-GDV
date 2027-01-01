@@ -35,19 +35,19 @@ function Save-Games {
    <Setter Property="Focusable" Value="False"/><Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="{DynamicResource Tema}"/><Setter Property="FontWeight" Value="Bold"/>
    <Setter Property="Margin" Value="0,0,12,0"/><Setter Property="FontSize" Value="16"/><Setter Property="Cursor" Value="Hand"/><Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-     <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="#00F0FF" BorderThickness="4,0,0,0" Padding="22,10" RenderTransformOrigin="0.5,0.5"><Border.RenderTransform><ScaleTransform x:Name="sc"/></Border.RenderTransform><ContentPresenter HorizontalAlignment="Center"/></Border>
+     <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="#00F0FF" BorderThickness="1,1,1,3" CornerRadius="12,0,12,0" Padding="20,9" RenderTransformOrigin="0.5,0.5"><Border.RenderTransform><ScaleTransform x:Name="sc"/></Border.RenderTransform><ContentPresenter HorizontalAlignment="Center"/></Border>
      <ControlTemplate.Triggers>
       <EventTrigger RoutedEvent="MouseEnter"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="sc" Storyboard.TargetProperty="ScaleX" To="1.08" Duration="0:0:0.12"/><DoubleAnimation Storyboard.TargetName="sc" Storyboard.TargetProperty="ScaleY" To="1.08" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></EventTrigger>
       <EventTrigger RoutedEvent="MouseLeave"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="sc" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.2"/><DoubleAnimation Storyboard.TargetName="sc" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.2"/></Storyboard></BeginStoryboard></EventTrigger>
-      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#FF2A6D"/><Setter TargetName="b" Property="BorderThickness" Value="10,0,0,0"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#FF2A6D"/><Setter TargetName="b" Property="BorderThickness" Value="3"/></Trigger>
      </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
  <Style x:Key="Menu" TargetType="ContextMenu"><Setter Property="Foreground" Value="White"/><Setter Property="FontSize" Value="15"/>
-   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu"><Border Background="{DynamicResource Tema}" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="12" Padding="6"><ItemsPresenter/></Border></ControlTemplate></Setter.Value></Setter></Style>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu"><Border Background="#F2060B18" BorderBrush="#00F0FF" BorderThickness="1,1,1,3" CornerRadius="14,0,14,0" Padding="6"><ItemsPresenter/></Border></ControlTemplate></Setter.Value></Setter></Style>
   <Style x:Key="Item" TargetType="MenuItem"><Setter Property="Foreground" Value="White"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem"><Border x:Name="b" Background="Transparent" CornerRadius="8" Padding="16,9"><ContentPresenter ContentSource="Header"/></Border>
-    <ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="b" Property="Background" Value="#33FFFFFF"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+    <ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="b" Property="Background" Value="#4000F0FF"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
  </Window.Resources>
  <Grid>
   <Image x:Name="Bg" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -77,7 +77,7 @@ function Save-Games {
    <Grid Grid.Row="2" Margin="0,0,0,36">
     <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <StackPanel VerticalAlignment="Bottom"><Image x:Name="Logo" Stretch="Uniform" MaxWidth="460" MaxHeight="120" HorizontalAlignment="Left" Margin="0,0,0,12"/>
-    <Border x:Name="NameBar" Background="White" BorderBrush="#FF2A6D" BorderThickness="10,0,0,0" Padding="18,4,36,4" HorizontalAlignment="Left"><TextBlock x:Name="Name" Foreground="Black" FontSize="34" FontWeight="Bold" TextTrimming="CharacterEllipsis"/></Border></StackPanel>
+    <Border x:Name="NameBar" Background="#E6060B18" BorderBrush="#00F0FF" BorderThickness="6,1,1,1" CornerRadius="0,18,0,0" Padding="18,4,36,4" HorizontalAlignment="Left"><TextBlock x:Name="Name" Foreground="#E8FBFF" FontSize="28" FontWeight="Bold" TextTrimming="CharacterEllipsis"/></Border></StackPanel>
     <StackPanel Grid.Row="1">
     <StackPanel Orientation="Horizontal" Margin="0,20,0,0" Visibility="Collapsed">
      <Image x:Name="Icon" Width="44" Height="44" Margin="0,0,14,0"/>
@@ -102,6 +102,12 @@ function Save-Games {
 $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 $appDir = Split-Path ([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName)
 if (Test-Path "$appDir\Rajdhani-Bold.ttf") { $win.FontFamily = New-Object Windows.Media.FontFamily((New-Object Uri("$appDir\")), './#Rajdhani') }
+# fonte dos titulos e menus
+$script:titleFont = $win.FontFamily
+if (Test-Path "$appDir\Orbitron.ttf") { $script:titleFont = New-Object Windows.Media.FontFamily((New-Object Uri("$appDir\")), './#Orbitron') }
+foreach ($n in 'Name', 'Nick', 'Clock', 'UpdBtn', 'MenuBtn') { $win.FindName($n).FontFamily = $script:titleFont }
+$glow = New-Object Windows.Media.Effects.DropShadowEffect; $glow.Color = [Windows.Media.ColorConverter]::ConvertFromString('#00F0FF'); $glow.ShadowDepth = 0; $glow.BlurRadius = 12
+$win.FindName('Name').Effect = $glow
 $ui = @{}
 foreach ($n in 'Update','Quick','NameBar','Tabs','Min','CloseBtn','Search','SearchHint','Filter','Sys','Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
 

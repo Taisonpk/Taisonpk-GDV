@@ -260,6 +260,8 @@ function Set-Caption($g) {
   $info = Get-GameInfo $g
   $c[0].Text = @($info.genres | Select-Object -First 2) -join ' · '
   $c[1].Text = @($info.tags | Select-Object -First 3) -join ' · '
+  # sem texto, nao mostra a faixa escura vazia
+  foreach ($line in $c) { $line.Visibility = if ($line.Text -and $cfg.view -ne 'Lista') { 'Visible' } else { 'Collapsed' } }
 }
 function Set-Captions { foreach ($g in $games) { Set-Caption $g } }
 function ConvertFrom-StorePage($html) {
@@ -311,7 +313,7 @@ function Test-Cursor($element) {
 }
 function New-PeekWindow {
   $w = New-Object Windows.Window
-  $w.WindowStyle = 'None'; $w.ResizeMode = 'NoResize'; $w.ShowInTaskbar = $false; $w.ShowActivated = $false; $w.Owner = $win; $w.Width = 440; $w.Height = 470; $w.Background = '#1B2838'
+  $w.WindowStyle = 'None'; $w.ResizeMode = 'NoResize'; $w.ShowInTaskbar = $false; $w.ShowActivated = $false; $w.Owner = $win; $w.Width = 440; $w.Height = 470; $w.Background = '#060B18'; $w.BorderBrush = '#00F0FF'; $w.BorderThickness = 1
   $view = New-Object Microsoft.Web.WebView2.WinForms.WebView2
   $options = New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
   # as mesmas opcoes da pagina do jogo: o WebView2 exige isso para a mesma pasta
@@ -334,9 +336,9 @@ function Show-Peek($tile) {
   $play = if ($movie) { "const v=document.getElementById('v'),u='$($movie.hls_h264)';v.muted=true;if(window.Hls&&Hls.isSupported()){const h=new Hls();h.loadSource(u);h.attachMedia(v)}else v.src=u;" }
   $html = @"
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>
-body{margin:0;background:#1b2838;color:#acb2b8;font:14px Segoe UI,sans-serif;overflow:hidden;cursor:pointer}
+body{margin:0;background:#060b18;color:#acb2b8;font:14px Segoe UI,sans-serif;overflow:hidden;cursor:pointer}
 .m{aspect-ratio:16/9;background:#000}.m>*{width:100%;height:100%;object-fit:cover}
-div.t{padding:10px 14px}h2{margin:0;color:#fff;font-size:18px}p{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;color:#c6d4df}
+div.t{padding:10px 14px}h2{margin:0;color:#00f0ff;font-size:18px;text-transform:uppercase;letter-spacing:1px}p{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;color:#c6d4df}
 i{display:inline-block;background:#67c1f533;color:#67c1f5;border-radius:2px;padding:2px 7px;margin:0 4px 4px 0;font-style:normal;font-size:12px}
 </style><div class="m">$media</div><div class="t"><h2>$(ConvertTo-Text $g.name)</h2>$date<p>$(ConvertTo-Text $d.short_description)</p>$tags</div>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
@@ -435,8 +437,8 @@ function Show-GamesCore {
     $box = $t.Parent
     if (-not $box) {
       $box = New-Object Windows.Controls.StackPanel; $box.VerticalAlignment = 'Top'; [void]$box.Children.Add($t)
-      foreach ($style in @(@('White', 13), @('#9AA4B8', 12))) {
-        $line = New-Object Windows.Controls.TextBlock; $line.Foreground = $style[0]; $line.FontSize = $style[1]; $line.TextWrapping = 'Wrap'; $line.MaxHeight = 36; $line.Margin = '0,4,0,0'; $line.HorizontalAlignment = 'Left'
+      foreach ($style in @(@('#00F0FF', 15), @('#FFFFFF', 14))) {
+        $line = New-Object Windows.Controls.TextBlock; $line.Foreground = $style[0]; $line.FontSize = $style[1]; $line.TextWrapping = 'Wrap'; $line.MaxHeight = 44; $line.Background = '#E6060B18'; $line.Padding = '6,2'; $line.TextTrimming = 'CharacterEllipsis'; $line.HorizontalAlignment = 'Left'
         [void]$box.Children.Add($line)
       }
     }
@@ -463,8 +465,8 @@ function Show-Tabs {
   foreach ($name in $ui.Filter.Items) {
     if ($name -ne 'Todos' -and $name -ne 'Favoritos' -and -not ($games | Where-Object { (Get-Platform $_) -eq $name })) { continue }
     $x = New-Object Windows.Controls.Border; $x.Tag = $name; $x.Background = 'Transparent'; $x.Cursor = 'Hand'; $x.Padding = '4,6'; $x.Margin = '0,0,22,0'; $x.BorderThickness = '0,0,0,3'
-    $l = New-Object Windows.Controls.TextBlock; $l.Text = $name.ToUpper(); $l.FontSize = 20; $l.FontWeight = 'Bold'; $l.Foreground = '#B8BCC8'; $x.Child = $l; $x.BorderBrush = 'Transparent'
-    if ($name -eq $ui.Filter.SelectedItem) { $l.Foreground = 'White'; $x.BorderBrush = '#1A9FFF' }
+    $l = New-Object Windows.Controls.TextBlock; $l.Text = $name.ToUpper(); $l.FontFamily = $script:titleFont; $l.FontSize = 15; $l.FontWeight = 'Bold'; $l.Foreground = '#C9D6EA'; $x.Child = $l; $x.BorderBrush = 'Transparent'
+    if ($name -eq $ui.Filter.SelectedItem) { $l.Foreground = '#00F0FF'; $x.BorderBrush = '#00F0FF' }
     $x.Add_MouseLeftButtonUp({ param($s, $e) $ui.Filter.SelectedItem = $s.Tag })
     [void]$ui.Tabs.Children.Add($x)
   }
