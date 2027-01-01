@@ -107,7 +107,7 @@ function Update-Details($g) {
     $data = (Invoke-RestMethod "https://store.steampowered.com/api/appdetails?appids=$id&l=brazilian" -TimeoutSec 6)."$id".data
     $script:askedDetails[$g.name] = $true
     if (-not $data) { Write-Log "Vídeos: a Steam não devolveu dados de $($g.name) (id $id)"; return $d }
-    $d = $data | Select-Object short_description, movies, screenshots, developers, genres
+    $d = $data | Select-Object short_description, movies, screenshots, developers, genres, release_date
     $d | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $dir "info_$(Get-Safe $g.name).json") -Encoding UTF8
     if (-not @($d.movies | Where-Object { $_.hls_h264 }).Count) { Write-Log "Vídeos: sem trailer compatível para $($g.name) (id $id)" }
   } catch { Write-Log "Vídeos de $($g.name): $_" }
@@ -193,6 +193,7 @@ function Show-Intro($g) {
 function Start-Game {
   if ($script:launching -or -not $games.Count -or -not (Test-Match $games[$script:i])) { return }
   $script:launching = $true
+  Close-Peek
   try {
     if ($artTimer.IsEnabled) { $artTimer.Stop(); Show-Art }
     $g = $games[$script:i]

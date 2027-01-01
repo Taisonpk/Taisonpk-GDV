@@ -242,7 +242,140 @@ function Show-Games {
   Show-GamesCore
   if ($watchTime.ElapsedMilliseconds -gt 300) { Write-Log "Lento: mostrar jogos levou $($watchTime.ElapsedMilliseconds) ms (jogo: $($games[$script:i].name))" }
 }
+# ---- genero, subgeneros (marcadores da Steam) e previa ao passar o mouse ----
+$script:meta = @{}; $script:captions = @{}; $script:tagTried = @{}; $script:tagTask = $null
+function Get-GameInfo($g) {
+  if (-not $script:meta.ContainsKey($g.name)) {
+    $d = Get-Details $g
+    $genres = @($d.genres.description | Where-Object { $_ })
+    $tags = @()
+    $file = Join-Path $dir ('tags_' + (Get-Safe $g.name) + '.json')
+    if (Test-Path $file) { try { $read = Get-Content $file -Raw -Encoding UTF8 | ConvertFrom-Json; $tags = @($read | Where-Object { $_ -and $genres -notcontains $_ }) } catch {} }
+    $script:meta[$g.name] = @{ details = $d; genres = $genres; tags = $tags }
+  }
+  $script:meta[$g.name]
+}
+function Set-Caption($g) {
+  $c = $script:captions[$g.name]; if (-not $c) { return }
+  $info = Get-GameInfo $g
+  $c[0].Text = @($info.genres | Select-Object -First 2) -join ' · '
+  $c[1].Text = @($info.tags | Select-Object -First 3) -join ' · '
+}
+function Set-Captions { foreach ($g in $games) { Set-Caption $g } }
+function ConvertFrom-StorePage($html) {
+  @([regex]::Matches($html, 'class="app_tag"[^>]*>\s*([^<]+?)\s*</a>') | ForEach-Object { [Net.WebUtility]::HtmlDecode($_.Groups[1].Value) } | Select-Object -First 8)
+}
+# baixa os marcadores um jogo por vez, sem travar a tela
+$tagTimer = New-Object Windows.Threading.DispatcherTimer; $tagTimer.Interval = [TimeSpan]::FromSeconds(2)
+$tagTimer.Add_Tick({
+  if ($script:tagTask) {
+    if (-not $script:tagTask.IsCompleted) { return }
+    $task = $script:tagTask; $g = $script:tagGame; $script:tagTask = $null
+    if ($task.IsFaulted -or $task.IsCanceled) { return }
+    try {
+      ConvertTo-Json -InputObject @(ConvertFrom-StorePage $task.Result) | Set-Content (Join-Path $dir ('tags_' + (Get-Safe $g.name) + '.json')) -Encoding UTF8
+      $script:meta.Remove($g.name); Set-Caption $g
+    } catch { Write-Log "Marcadores de $($g.name): $_" }
+    return
+  }
+  if ($script:runningGame) { return }
+  foreach ($g in $games) {
+    if ($script:tagTried[$g.name] -or (Test-Path (Join-Path $dir ('tags_' + (Get-Safe $g.name) + '.json')))) { continue }
+    $id = Find-AppId $g; if (-not $id) { continue }
+    $script:tagTried[$g.name] = $true
+    try {
+      [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+      $wc = New-Object Net.WebClient; $wc.Encoding = [Text.Encoding]::UTF8
+      $wc.Headers['Cookie'] = 'birthtime=0; wants_mature_content=1; lastagecheckage=1-0-1990'
+      $script:tagGame = $g; $script:tagTask = $wc.DownloadStringTaskAsync("https://store.steampowered.com/app/$id/?l=brazilian")
+    } catch { Write-Log "Marcadores de $($g.name): $_" }
+    return
+  }
+})
+$tagTimer.Start()
+
+$script:peek = $null; $script:peekView = $null; $script:peekTile = $null; $script:peekAction = ''
+function Close-Peek {
+  $hoverTimer.Stop(); $peekTimer.Stop()
+  if ($script:peek -and $script:peek.IsVisible) {
+    $active = $script:peek.IsActive
+    try { $script:peekView.Source = [Uri]'about:blank' } catch {}
+    $script:peek.Hide(); if ($active) { [void]$win.Activate() }
+  }
+}
+function Test-Cursor($element) {
+  if (-not $element -or -not $element.IsVisible) { return $false }
+  $a = $element.PointToScreen((New-Object Windows.Point 0, 0)); $b = $element.PointToScreen((New-Object Windows.Point $element.ActualWidth, $element.ActualHeight))
+  $m = [System.Windows.Forms.Cursor]::Position
+  $m.X -ge $a.X -and $m.X -le $b.X -and $m.Y -ge $a.Y -and $m.Y -le $b.Y
+}
+function New-PeekWindow {
+  $w = New-Object Windows.Window
+  $w.WindowStyle = 'None'; $w.ResizeMode = 'NoResize'; $w.ShowInTaskbar = $false; $w.ShowActivated = $false; $w.Owner = $win; $w.Width = 440; $w.Height = 470; $w.Background = '#1B2838'
+  $view = New-Object Microsoft.Web.WebView2.WinForms.WebView2
+  $options = New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
+  # as mesmas opcoes da pagina do jogo: o WebView2 exige isso para a mesma pasta
+  $options.UserDataFolder = Join-Path $dir 'web'; $options.AdditionalBrowserArguments = '--autoplay-policy=no-user-gesture-required'
+  $view.CreationProperties = $options
+  $view.Add_CoreWebView2InitializationCompleted({ param($s, $e) if (-not $e.IsSuccess) { Write-Log "Prévia: $($e.InitializationException.Message)" } })
+  $view.Add_WebMessageReceived({ param($s, $e) $script:peekAction = $e.TryGetWebMessageAsString() })
+  $wrap = New-Object System.Windows.Forms.Integration.WindowsFormsHost; $wrap.Child = $view; $w.Content = $wrap
+  $script:peek = $w; $script:peekView = $view
+}
+function Show-Peek($tile) {
+  $g = $games[$tile.Tag]; if (-not $g) { return }
+  $info = Get-GameInfo $g; $d = $info.details
+  if (-not $script:peek) { New-PeekWindow }
+  $movie = @($d.movies) | Where-Object { $_.hls_h264 } | Select-Object -First 1
+  $hero = Find-Art $g 'hero'; $image = if ($hero) { ([Uri]$hero).AbsoluteUri }
+  $tags = (@($info.genres) + @($info.tags) | Select-Object -First 7 | ForEach-Object { "<i>$(ConvertTo-Text $_)</i>" }) -join ''
+  $date = if ($d.release_date.date) { "<small>Lançamento: $(ConvertTo-Text $d.release_date.date)</small>" }
+  $media = if ($movie) { '<video id="v" muted autoplay loop playsinline></video>' } else { "<img src='$image' onerror='this.remove()'>" }
+  $play = if ($movie) { "const v=document.getElementById('v'),u='$($movie.hls_h264)';v.muted=true;if(window.Hls&&Hls.isSupported()){const h=new Hls();h.loadSource(u);h.attachMedia(v)}else v.src=u;" }
+  $html = @"
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>
+body{margin:0;background:#1b2838;color:#acb2b8;font:14px Segoe UI,sans-serif;overflow:hidden;cursor:pointer}
+.m{aspect-ratio:16/9;background:#000}.m>*{width:100%;height:100%;object-fit:cover}
+div.t{padding:10px 14px}h2{margin:0;color:#fff;font-size:18px}p{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;color:#c6d4df}
+i{display:inline-block;background:#67c1f533;color:#67c1f5;border-radius:2px;padding:2px 7px;margin:0 4px 4px 0;font-style:normal;font-size:12px}
+</style><div class="m">$media</div><div class="t"><h2>$(ConvertTo-Text $g.name)</h2>$date<p>$(ConvertTo-Text $d.short_description)</p>$tags</div>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+<script>$play
+const send=m=>window.chrome.webview.postMessage(m);
+onclick=()=>send('open'); oncontextmenu=e=>{e.preventDefault();send('menu')};</script></html>
+"@
+  $file = Join-Path $dir 'hover.html'
+  Set-Content $file $html -Encoding UTF8
+  # centraliza sobre o cartaz, sem sair da janela
+  $scale = [Windows.PresentationSource]::FromVisual($win).CompositionTarget.TransformFromDevice
+  $pos = $scale.Transform($tile.PointToScreen((New-Object Windows.Point 0, 0)))
+  $start = $scale.Transform($win.PointToScreen((New-Object Windows.Point 0, 0)))
+  $script:peek.Left = [Math]::Max($start.X, [Math]::Min($pos.X + ($tile.ActualWidth - $script:peek.Width) / 2, $start.X + $win.ActualWidth - $script:peek.Width))
+  $script:peek.Top = [Math]::Max($start.Y, [Math]::Min($pos.Y - 20, $start.Y + $win.ActualHeight - $script:peek.Height))
+  $script:peekAction = ''; $script:peekTile = $tile
+  $script:peekView.Source = [Uri]"$(([Uri]$file).AbsoluteUri)?t=$([DateTime]::Now.Ticks)"
+  $script:peek.Show(); $peekTimer.Start()
+}
+# so abre se o mouse ficar parado no cartaz por meio segundo
+$hoverTimer = New-Object Windows.Threading.DispatcherTimer; $hoverTimer.Interval = [TimeSpan]::FromMilliseconds(600)
+$hoverTimer.Add_Tick({
+  $hoverTimer.Stop()
+  if (-not $script:web -or $cfg.performance -or -not $win.IsActive -or ($script:dialog -and $script:dialog.IsVisible) -or ($script:menu -and $script:menu.IsOpen) -or $script:runningGame) { return }
+  if (Test-Cursor $script:hoverTile) { try { Show-Peek $script:hoverTile } catch { Write-Log "Prévia: $_"; Close-Peek } }
+})
+$peekTimer = New-Object Windows.Threading.DispatcherTimer; $peekTimer.Interval = [TimeSpan]::FromMilliseconds(150)
+$peekTimer.Add_Tick({
+  $action = $script:peekAction; $script:peekAction = ''
+  if ($action) {
+    $k = $script:peekTile.Tag; Close-Peek; $script:i = $k; Show-Games
+    if ($action -eq 'menu') { Show-GameMenu -AtMouse } else { Start-Game }
+    return
+  }
+  if (-not ($win.IsActive -or $script:peek.IsActive) -or ($script:dialog -and $script:dialog.IsVisible) -or -not ((Test-Cursor $script:peekTile) -or (Test-Cursor $script:peek.Content))) { Close-Peek }
+})
+
 function Show-GamesCore {
+  Close-Peek
   $script:lastMove = Get-Date; 
   $ui.Row.Children.Clear()
   if ($script:i -ge $games.Count) { $script:i = [Math]::Max(0, $games.Count - 1) }
@@ -256,7 +389,7 @@ function Show-GamesCore {
     $t = $script:tiles[$key]
     if (-not $t) {
       $t = New-Object Windows.Controls.Border
-      $t.Margin = '0,0,14,0'; $t.CornerRadius = 0; $t.VerticalAlignment = 'Top'; $t.Cursor = 'Hand'; $t.BorderThickness = 3; $t.ToolTip = $g.name
+      $t.Margin = '0,0,14,0'; $t.CornerRadius = 0; $t.VerticalAlignment = 'Top'; $t.Cursor = 'Hand'; $t.BorderThickness = 3
       $img = Get-Img (Find-Art $g 'cover') 360; if (-not $img) { $img = Get-Img (Find-Art $g 'capsule') 360 }; if (-not $img) { $img = Get-Img (Find-Art $g 'hero') 600 }; $small = Get-Icon $g
       $c = $null
       if ($img) {
@@ -272,6 +405,9 @@ function Show-GamesCore {
         $c = New-Object Windows.Controls.TextBlock; $c.Text = "$($g.name)`n$(Get-Hours $g)"; $c.FontSize = 16; $c.Margin = '14,0'; $c.VerticalAlignment = 'Center'; $c.Foreground = 'White'; $c.TextTrimming = 'CharacterEllipsis'
         $t.Background = '#CC141B33'; $t.Child = $c
       }
+      $t.Add_MouseEnter({ param($s, $e) $script:hoverTile = $s; $hoverTimer.Stop(); $hoverTimer.Start() })
+      $t.Add_MouseLeave({ $hoverTimer.Stop() })
+      $t.Add_PreviewMouseDown({ Close-Peek })
       $t.Add_MouseLeftButtonDown({ param($s, $e) if ($e.ClickCount -ge 2) { if (-not $cfg.details) { Start-Game } } else { $script:i = $s.Tag; Show-Games; if ($cfg.details) { Start-Game } } })
       $t.Add_MouseRightButtonUp({ param($s, $e) $e.Handled = $true; $script:i = $s.Tag; Show-Games; Show-GameMenu -AtMouse })
       $script:tiles[$key] = $t
@@ -293,7 +429,19 @@ function Show-GamesCore {
       [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($ca, 20); $ca.AutoReverse = $true; $ca.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
       $glow.BeginAnimation([Windows.Media.SolidColorBrush]::ColorProperty, $ca); $t.BorderBrush = $glow
     }
-    [void]$ui.Row.Children.Add($t)
+    # cartaz em cima, genero e subgeneros embaixo
+    $box = $t.Parent
+    if (-not $box) {
+      $box = New-Object Windows.Controls.StackPanel; $box.VerticalAlignment = 'Top'; [void]$box.Children.Add($t)
+      foreach ($style in @(@('White', 13), @('#9AA4B8', 12))) {
+        $line = New-Object Windows.Controls.TextBlock; $line.Foreground = $style[0]; $line.FontSize = $style[1]; $line.TextWrapping = 'Wrap'; $line.MaxHeight = 36; $line.Margin = '0,4,0,0'; $line.HorizontalAlignment = 'Left'
+        [void]$box.Children.Add($line)
+      }
+    }
+    $box.Margin = $t.Margin; $t.Margin = '0'; $box.Visibility = $t.Visibility
+    foreach ($line in $box.Children[1], $box.Children[2]) { $line.Width = $t.Width; $line.Visibility = if ($cfg.view -eq 'Lista') { 'Collapsed' } else { 'Visible' } }
+    $script:captions[$g.name] = @($box.Children[1], $box.Children[2]); Set-Caption $g
+    [void]$ui.Row.Children.Add($box)
     if ($sel -and $cfg.anim -and $cfg.view -notin 'Lista', 'Grade') {
       Start-Anim $t ([Windows.FrameworkElement]::WidthProperty) $base $big 120
       Start-Anim $t ([Windows.FrameworkElement]::HeightProperty) ($base * 1.5) ($big * 1.5) 120
@@ -512,7 +660,7 @@ $worker = {
       $info = Join-Path $dir "info_$safe.json"
       if (-not (Test-Path $info)) {
         $data = (Invoke-RestMethod "https://store.steampowered.com/api/appdetails?appids=$id&l=brazilian" -TimeoutSec 8)."$id".data
-        if ($data) { $data | Select-Object short_description, movies, screenshots, developers, genres | ConvertTo-Json -Depth 6 | Set-Content $info -Encoding UTF8; $sync.changed++ }
+        if ($data) { $data | Select-Object short_description, movies, screenshots, developers, genres, release_date | ConvertTo-Json -Depth 6 | Set-Content $info -Encoding UTF8; $sync.changed++ }
       }
     } catch { $sync.errors = "$($g.name): $_" }
   }
