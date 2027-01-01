@@ -294,7 +294,7 @@ $tagTimer.Add_Tick({
 })
 $tagTimer.Start()
 
-$script:peek = $null; $script:peekView = $null; $script:peekTile = $null; $script:peekAction = ''
+$script:peek = $null; $script:peekView = $null; $script:peekTile = $null; $script:peekAction = ''; $script:peekPage = 0
 function Close-Peek {
   $hoverTimer.Stop(); $peekTimer.Stop()
   if ($script:peek -and $script:peek.IsVisible) {
@@ -344,7 +344,9 @@ i{display:inline-block;background:#67c1f533;color:#67c1f5;border-radius:2px;padd
 const send=m=>window.chrome.webview.postMessage(m);
 onclick=()=>send('open'); oncontextmenu=e=>{e.preventDefault();send('menu')};</script></html>
 "@
-  $file = Join-Path $dir 'hover.html'
+  # alterna entre dois arquivos para o WebView2 sempre recarregar
+  $script:peekPage = 1 - $script:peekPage
+  $file = Join-Path $dir "hover$($script:peekPage).html"
   Set-Content $file $html -Encoding UTF8
   # centraliza sobre o cartaz, sem sair da janela
   $scale = [Windows.PresentationSource]::FromVisual($win).CompositionTarget.TransformFromDevice
@@ -353,7 +355,7 @@ onclick=()=>send('open'); oncontextmenu=e=>{e.preventDefault();send('menu')};</s
   $script:peek.Left = [Math]::Max($start.X, [Math]::Min($pos.X + ($tile.ActualWidth - $script:peek.Width) / 2, $start.X + $win.ActualWidth - $script:peek.Width))
   $script:peek.Top = [Math]::Max($start.Y, [Math]::Min($pos.Y - 20, $start.Y + $win.ActualHeight - $script:peek.Height))
   $script:peekAction = ''; $script:peekTile = $tile
-  $script:peekView.Source = [Uri]"$(([Uri]$file).AbsoluteUri)?t=$([DateTime]::Now.Ticks)"
+  $script:peekView.Source = [Uri]$file
   $script:peek.Show(); $peekTimer.Start()
 }
 # so abre se o mouse ficar parado no cartaz por meio segundo
