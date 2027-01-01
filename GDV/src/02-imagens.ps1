@@ -456,6 +456,9 @@ function Show-GamesCore {
       Start-Anim $t ([Windows.FrameworkElement]::HeightProperty) ($base * 1.5) ($big * 1.5) 120
     }
   }
+  # a altura segue o tamanho das capas, para o nome do jogo selecionado caber inteiro
+  $big = @{ 'Pequeno' = 144; 'Médio' = 180; 'Grande' = 200 }[$cfg.size]
+  $ui.Scroll.Parent.RowDefinitions[1].Height = New-Object Windows.GridLength ($big * 1.5 + 150)
   if ($games.Count) {
     $g = $games[$script:i]; $ui.Name.Text = $g.name
     if ($cfg.view -eq 'Lista') { $ui.Scroll.ScrollToVerticalOffset([Math]::Max(0, ($before - 3) * 52)) }
