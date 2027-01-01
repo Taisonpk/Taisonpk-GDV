@@ -443,6 +443,11 @@ function Show-GamesCore {
       }
     }
     $box.Margin = $t.Margin; $t.Margin = '0'; $box.Visibility = $t.Visibility
+    $flat = $cfg.performance -or $cfg.view -eq 'Lista'
+    $t.Effect = if ($flat) { $null } elseif ($sel) { $script:depthSelected } else { $script:depthCover }
+    foreach ($line in $box.Children[1], $box.Children[2]) { $line.Effect = if ($flat) { $null } else { $script:depthText } }
+    # espaco para o volume nao encostar no cartaz vizinho nem no texto
+    if ($cfg.view -ne 'Lista') { $box.Margin = "0,6,$($box.Margin.Right + 10),$($box.Margin.Bottom)"; $box.Children[1].Margin = '0,14,0,0' } else { $box.Children[1].Margin = '0' }
     foreach ($line in $box.Children[1], $box.Children[2]) { $line.Width = $t.Width; $line.Visibility = if ($cfg.view -eq 'Lista') { 'Collapsed' } else { 'Visible' } }
     $script:captions[$g.name] = @($box.Children[1], $box.Children[2]); Set-Caption $g
     [void]$ui.Row.Children.Add($box)
@@ -455,7 +460,7 @@ function Show-GamesCore {
     $g = $games[$script:i]; $ui.Name.Text = $g.name
     if ($cfg.view -eq 'Lista') { $ui.Scroll.ScrollToVerticalOffset([Math]::Max(0, ($before - 3) * 52)) }
     elseif ($cfg.view -eq 'Grade') { $ui.Scroll.UpdateLayout(); $ui.Row.Children[$script:i].BringIntoView() }
-    else { $ui.Scroll.ScrollToHorizontalOffset([Math]::Max(0, ($before - 1) * ($base + 14))) }
+    else { $ui.Scroll.ScrollToHorizontalOffset([Math]::Max(0, ($before - 1) * ($base + 24))) }
   } else { $ui.Name.Text = 'Adicione seu primeiro jogo' }
   $artTimer.Stop(); $artTimer.Start()
 }
