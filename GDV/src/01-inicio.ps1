@@ -114,10 +114,10 @@ function New-Depth($color, $depth, $blur) {
 $script:depthCover = New-Depth '#005F73' 8 0
 $script:depthSelected = New-Depth '#00A7C4' 13 0
 $script:depthText = New-Depth '#00798C' 3 0
-$win.FindName('Name').Effect = $script:depthText
-$win.FindName('Brand').Effect = New-Depth '#000000' 6 8
+# imagens reduzidas com mais qualidade e bordas alinhadas aos pixels
+[Windows.Media.RenderOptions]::SetBitmapScalingMode($win, [Windows.Media.BitmapScalingMode]::HighQuality)
+$win.UseLayoutRounding = $true
 $win.FindName('Title').FontFamily = $script:titleFont
-$win.FindName('Title').Effect = New-Depth '#6B5320' 4 0
 $ui = @{}
 foreach ($n in 'Update','Quick','NameBar','Tabs','Min','CloseBtn','Search','SearchHint','Filter','Sys','Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
 

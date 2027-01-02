@@ -444,8 +444,11 @@ function Show-GamesCore {
     }
     $box.Margin = $t.Margin; $t.Margin = '0'; $box.Visibility = $t.Visibility
     $flat = $cfg.performance -or $cfg.view -eq 'Lista'
-    $t.Effect = if ($flat) { $null } elseif ($sel) { $script:depthSelected } else { $script:depthCover }
-    foreach ($line in $box.Children[1], $box.Children[2]) { $line.Effect = if ($flat) { $null } else { $script:depthText } }
+    # volume 3D feito com borda grossa embaixo e a direita: nao embaca como as sombras
+    if (-not $flat) {
+      $t.BorderThickness = if ($sel) { '3,3,10,10' } else { '1,1,7,7' }
+      $t.BorderBrush = if ($sel) { '#00F0FF' } else { '#005F73' }
+    }
     # espaco para o volume nao encostar no cartaz vizinho nem no texto
     if ($cfg.view -ne 'Lista') { $box.Margin = "0,6,$($box.Margin.Right + 10),$($box.Margin.Bottom)"; $box.Children[1].Margin = '0,14,0,0' } else { $box.Children[1].Margin = '0' }
     foreach ($line in $box.Children[1], $box.Children[2]) { $line.Width = $t.Width; $line.Visibility = if ($cfg.view -eq 'Lista') { 'Collapsed' } else { 'Visible' } }

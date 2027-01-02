@@ -59,7 +59,7 @@ function Show-GameMenu([switch]$AtMouse) {
   $menu.IsOpen = $true
 }
 
-$version = '6.8'
+$version = '6.9'
 if (-not $cfg.repo) { $cfg.repo = 'Taisonpk/Taisonpk-GDV' }
 $logFile = Join-Path $dir 'gdv.log'
 function Write-Log($text) { Add-Content $logFile "$(Get-Date -Format s) $text" -Encoding UTF8 }
