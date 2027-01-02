@@ -55,22 +55,33 @@ function Save-Games {
   <Rectangle x:Name="Shade"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#B3050A1C" Offset="0"/><GradientStop Color="#00050A1C" Offset="0.4"/><GradientStop Color="#F2050A1C" Offset="1"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
   <Grid Margin="64,32">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="372"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top"><Image x:Name="Brand" Width="68" Height="68"/><TextBlock x:Name="Title" Text="GDV" Foreground="#E6C877" FontSize="34" FontWeight="Bold" Margin="16,0,0,0" VerticalAlignment="Top"/><TextBlock x:Name="Count" FontSize="14" Opacity="0.6" Margin="14,14,0,0" VerticalAlignment="Top"/></StackPanel>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,100,0"><Border Background="#CC0B0B12" BorderBrush="#00F0FF" BorderThickness="0,0,0,3" CornerRadius="18,0,18,0" Padding="16,6"><StackPanel Orientation="Horizontal">
-     <TextBlock x:Name="Lupa" Text="⌕" FontSize="28" Foreground="White" Background="Transparent" Cursor="Hand" ToolTip="Pesquisar" VerticalAlignment="Center" Margin="0,-4,0,0"/>
+   <StackPanel VerticalAlignment="Top">
+    <Border Background="#F20B1220" BorderBrush="#00F0FF" BorderThickness="0,0,0,2" Padding="14,6">
+     <DockPanel LastChildFill="False">
+      <Image x:Name="Brand" Width="44" Height="44" VerticalAlignment="Center"/>
+      <TextBlock x:Name="Title" Text="GDV" Foreground="#E6C877" FontSize="24" FontWeight="Bold" Margin="12,0,34,0" VerticalAlignment="Center"/>
+      <StackPanel x:Name="Tabs" Orientation="Horizontal" VerticalAlignment="Center"/>
+      <TextBlock x:Name="Clock" DockPanel.Dock="Right" FontSize="22" FontWeight="Light" VerticalAlignment="Center" Margin="16,0,0,0"/>
+      <Button x:Name="MenuBtn" DockPanel.Dock="Right" Content="☰ Menu" Background="Transparent" Foreground="White" Margin="4,0,0,0" FontSize="14" VerticalAlignment="Center"/>
+      <Button x:Name="UpdBtn" DockPanel.Dock="Right" Content="⟳ Atualizar GDV" Background="Transparent" Foreground="White" Margin="4,0,0,0" FontSize="14" VerticalAlignment="Center"/>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+       <TextBlock x:Name="Lupa" Text="⌕" FontSize="28" Foreground="White" Background="Transparent" Cursor="Hand" ToolTip="Pesquisar" VerticalAlignment="Center" Margin="0,-4,0,0"/>
      <Grid x:Name="SearchBox" Visibility="Collapsed" Margin="10,0,0,0"><TextBlock x:Name="SearchHint" Text="Buscar jogo..." Opacity="0.5" FontSize="17" VerticalAlignment="Center" Margin="3,0,0,0" IsHitTestVisible="False"/>
       <TextBox x:Name="Search" Width="220" FontSize="17" Background="Transparent" Foreground="White" CaretBrush="#FCEE0A" BorderThickness="0" VerticalContentAlignment="Center">
        <TextBox.Triggers>
         <EventTrigger RoutedEvent="GotKeyboardFocus"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="Width" To="360" Duration="0:0:0.25"/></Storyboard></BeginStoryboard></EventTrigger>
         <EventTrigger RoutedEvent="LostKeyboardFocus"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="Width" To="220" Duration="0:0:0.25"/></Storyboard></BeginStoryboard></EventTrigger>
-       </TextBox.Triggers></TextBox></Grid></StackPanel></Border><ComboBox x:Name="Filter" Visibility="Collapsed" Width="150" Margin="10,0,0,0" Foreground="Black"/></StackPanel>
-   <TextBlock x:Name="Sys" Visibility="Collapsed" FontSize="13" Opacity="0.6" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,100,0"/>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,56,0,0"><Button x:Name="UpdBtn" Content="⟳ Atualizar GDV" Margin="0,0,12,0" FontSize="14"/><Button x:Name="MenuBtn" Content="☰ Menu" Margin="0,0,12,0" FontSize="14"/>
-    <Button x:Name="Min" Visibility="Collapsed" Content="—" Margin="0,0,4,0" FontSize="14"/><Button x:Name="CloseBtn" Visibility="Collapsed" Content="✕" Background="#FF2A6D" Foreground="White" Margin="0" FontSize="14"/>
+       </TextBox.Triggers></TextBox></Grid></StackPanel>
+     </DockPanel>
+    </Border>
+    <StackPanel Orientation="Horizontal" Margin="4,8,0,0">
+     <TextBlock x:Name="Nick" Cursor="Hand" ToolTip="Clique para mudar o nome" Foreground="#FCEE0A" FontSize="18" Background="Transparent"/>
+     <TextBlock x:Name="Count" FontSize="14" Opacity="0.6" Margin="16,0,0,0" VerticalAlignment="Center"/>
+    </StackPanel>
+    <ComboBox x:Name="Filter" Visibility="Collapsed" Width="150" Foreground="Black"/>
+    <TextBlock x:Name="Sys" Visibility="Collapsed"/>
+    <Button x:Name="Min" Visibility="Collapsed" Content="—"/><Button x:Name="CloseBtn" Visibility="Collapsed" Content="✕"/>
    </StackPanel>
-   <TextBlock x:Name="Clock" FontSize="26" FontWeight="Light" HorizontalAlignment="Right"/>
-   <TextBlock x:Name="Nick" Cursor="Hand" ToolTip="Clique para mudar o nome" Foreground="#FCEE0A" FontSize="22" Margin="84,42,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent"/>
-   <StackPanel x:Name="Tabs" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,88,0,0"/>
    <ScrollViewer x:Name="Scroll" Grid.Row="1" Margin="0,16,0,0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
     <WrapPanel x:Name="Row" Orientation="Horizontal" Margin="0,0,1800,0"/>
    </ScrollViewer>

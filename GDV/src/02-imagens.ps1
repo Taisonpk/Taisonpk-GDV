@@ -477,7 +477,7 @@ function Show-GamesCore {
 function Show-Tabs {
   $ui.Tabs.Children.Clear()
   foreach ($name in $ui.Filter.Items) {
-    if ($name -ne 'Todos' -and $name -ne 'Favoritos' -and -not ($games | Where-Object { (Get-Platform $_) -eq $name })) { continue }
+    if (@('Todos', 'Favoritos', 'Steam', 'Epic Games', 'PC') -notcontains $name -and -not ($games | Where-Object { (Get-Platform $_) -eq $name })) { continue }
     $x = New-Object Windows.Controls.Border; $x.Tag = $name; $x.Background = 'Transparent'; $x.Cursor = 'Hand'; $x.Padding = '4,6'; $x.Margin = '0,0,22,0'; $x.BorderThickness = '0,0,0,3'
     $l = New-Object Windows.Controls.TextBlock; $l.Text = $name.ToUpper(); $l.FontFamily = $script:titleFont; $l.FontSize = 15; $l.FontWeight = 'Bold'; $l.Foreground = '#C9D6EA'; $x.Child = $l; $x.BorderBrush = 'Transparent'
     if ($name -eq $ui.Filter.SelectedItem) { $l.Foreground = '#00F0FF'; $x.BorderBrush = '#00F0FF' }
