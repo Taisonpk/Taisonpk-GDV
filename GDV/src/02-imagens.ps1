@@ -259,7 +259,7 @@ function Set-Caption($g) {
   $c = $script:captions[$g.name]; if (-not $c) { return }
   $info = Get-GameInfo $g
   $c[0].Text = @($info.genres | Select-Object -First 2) -join ' · '
-  $c[1].Text = @($info.tags | Select-Object -First 3) -join ' · '
+  $c[1].Text = @($info.tags | Select-Object -First 2) -join ' · '
   # sem texto, nao mostra a faixa escura vazia
   foreach ($line in $c) { $line.Visibility = if ($line.Text -and $cfg.view -ne 'Lista') { 'Visible' } else { 'Collapsed' } }
 }
@@ -365,7 +365,11 @@ $hoverTimer = New-Object Windows.Threading.DispatcherTimer; $hoverTimer.Interval
 $hoverTimer.Add_Tick({
   $hoverTimer.Stop()
   if (-not $script:web -or $cfg.performance -or -not $win.IsActive -or ($script:dialog -and $script:dialog.IsVisible) -or ($script:menu -and $script:menu.IsOpen) -or $script:runningGame) { return }
-  if (Test-Cursor $script:hoverTile) { try { Show-Peek $script:hoverTile } catch { Write-Log "Prévia: $_"; Close-Peek } }
+  if (Test-Cursor $script:hoverTile) {
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    try { Show-Peek $script:hoverTile } catch { Write-Log "Prévia: $_"; Close-Peek }
+    if ($watch.ElapsedMilliseconds -gt 300) { Write-Log "Lento: prévia levou $($watch.ElapsedMilliseconds) ms" }
+  }
 })
 $peekTimer = New-Object Windows.Threading.DispatcherTimer; $peekTimer.Interval = [TimeSpan]::FromMilliseconds(150)
 $peekTimer.Add_Tick({
@@ -438,19 +442,18 @@ function Show-GamesCore {
     if (-not $box) {
       $box = New-Object Windows.Controls.StackPanel; $box.VerticalAlignment = 'Top'; [void]$box.Children.Add($t)
       foreach ($style in @(@('#00F0FF', 15), @('#FFFFFF', 14))) {
-        $line = New-Object Windows.Controls.TextBlock; $line.Foreground = $style[0]; $line.FontSize = $style[1]; $line.TextWrapping = 'Wrap'; $line.MaxHeight = 44; $line.Background = '#E6060B18'; $line.Padding = '6,2'; $line.TextTrimming = 'CharacterEllipsis'; $line.HorizontalAlignment = 'Left'
+        $line = New-Object Windows.Controls.TextBlock; $line.Foreground = $style[0]; $line.FontSize = $style[1]; $line.TextWrapping = 'Wrap'; $line.MaxHeight = 44; $line.Background = '#FF060B18'; $line.Padding = '6,2'; $line.TextTrimming = 'CharacterEllipsis'; $line.HorizontalAlignment = 'Left'
         [void]$box.Children.Add($line)
       }
     }
     $box.Margin = $t.Margin; $t.Margin = '0'; $box.Visibility = $t.Visibility
     $flat = $cfg.performance -or $cfg.view -eq 'Lista'
-    # volume 3D feito com borda grossa embaixo e a direita: nao embaca como as sombras
+    # borda fina e nitida; so o selecionado ganha destaque
     if (-not $flat) {
-      $t.BorderThickness = if ($sel) { '3,3,10,10' } else { '1,1,7,7' }
-      $t.BorderBrush = if ($sel) { '#00F0FF' } else { '#005F73' }
+      $t.BorderThickness = if ($sel) { 2 } else { 0 }
+      $t.BorderBrush = if ($sel) { '#00F0FF' } else { 'Transparent' }
     }
-    # espaco para o volume nao encostar no cartaz vizinho nem no texto
-    if ($cfg.view -ne 'Lista') { $box.Margin = "0,6,$($box.Margin.Right + 10),$($box.Margin.Bottom)"; $box.Children[1].Margin = '0,14,0,0' } else { $box.Children[1].Margin = '0' }
+    $box.Children[1].Margin = '0,6,0,0'
     foreach ($line in $box.Children[1], $box.Children[2]) { $line.Width = $t.Width; $line.Visibility = if ($cfg.view -eq 'Lista') { 'Collapsed' } else { 'Visible' } }
     $script:captions[$g.name] = @($box.Children[1], $box.Children[2]); Set-Caption $g
     [void]$ui.Row.Children.Add($box)

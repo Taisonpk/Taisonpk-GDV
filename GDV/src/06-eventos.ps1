@@ -205,7 +205,7 @@ $scan.Add_Tick({
   if (($script:dialog -and $script:dialog.IsVisible) -or ($script:menu -and $script:menu.IsOpen)) { return }
   $scan.Interval = [TimeSpan]::FromSeconds(10)
   if ($cfg.autoImport) { $stamp = Get-StoreStamp
-    if (($stamp -ne $script:stamp -and ((Get-Date) - $script:fullScan).TotalSeconds -ge 20) -or ((Get-Date) - $script:fullScan).TotalMinutes -ge 2) {
+    if (($stamp -ne $script:stamp -and ((Get-Date) - $script:fullScan).TotalSeconds -ge 20) -or ((Get-Date) - $script:fullScan).TotalMinutes -ge 10) {
       $script:stamp = $stamp; $script:fullScan = Get-Date
       try { Import-Stores -Silent } catch { Write-Log "Busca de jogos: $_" }
     } }

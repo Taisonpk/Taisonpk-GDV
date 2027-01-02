@@ -117,6 +117,7 @@ $script:depthText = New-Depth '#00798C' 3 0
 # imagens reduzidas com mais qualidade e bordas alinhadas aos pixels
 [Windows.Media.RenderOptions]::SetBitmapScalingMode($win, [Windows.Media.BitmapScalingMode]::HighQuality)
 $win.UseLayoutRounding = $true
+[Windows.Media.TextOptions]::SetTextFormattingMode($win, [Windows.Media.TextFormattingMode]::Display)
 $win.FindName('Title').FontFamily = $script:titleFont
 $ui = @{}
 foreach ($n in 'Update','Quick','NameBar','Tabs','Min','CloseBtn','Search','SearchHint','Filter','Sys','Binds','Hint','Brand','Count','Opts','Config','Bg','Side','Shade','Icon','Badge','Plat','Stop','PlatBtn','Logo','LogoBtn','HeroBtn','Clock','Scroll','Row','Name','Play','Cover','Ren','Del','AddBtn','Steam','Quit') { $ui[$n] = $win.FindName($n) }
